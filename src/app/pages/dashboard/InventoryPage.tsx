@@ -1,5 +1,5 @@
 import { ArrowRight, Boxes, ShoppingBag } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import InventoryEditDialog, {
   type EditableInventoryBatch,
@@ -45,6 +45,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
   const [entryView, setEntryView] = useState<"standard" | "graph">("standard");
   const [graphOpened, setGraphOpened] = useState(false);
   const { userData } = useProvider();
+  const intakeFacilityId = userData.user?.hospital?.id;
   const canEditStock =
     userData.user?.permissions.includes("inventory.manage") ?? false;
   const [editBatch, setEditBatch] = useState<EditableInventoryBatch | null>(
@@ -76,10 +77,29 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
   const [quantity, setQuantity] = useState("");
   const [sellingUnit, setSellingUnit] = useState("");
   const [intakeStatus, setIntakeStatus] = useState("");
+  const medicineRequest = useRef(0);
   const loadMedicines = useCallback(async (page = 1) => {
+    const request = ++medicineRequest.current;
+    if (page === 1) {
+      setMedicineId("");
+      setMedicines([]);
+      setMedicinePage(0);
+      setMoreMedicines(false);
+    }
+    if (!intakeFacilityId) {
+      setMedicinesLoading(false);
+      setMedicinesError("Your account needs a facility to add stock.");
+      return;
+    }
     setMedicinesLoading(true);
     setMedicinesError("");
-    const response = await MEDICINE_SERVICE.list(`page=${page}&limit=100`);
+    const query = new URLSearchParams({
+      page: String(page),
+      limit: "100",
+      facilityId: intakeFacilityId,
+    });
+    const response = await MEDICINE_SERVICE.list(query.toString());
+    if (request !== medicineRequest.current) return;
     if (response.success) {
       const data = response.data;
       const rawRows = unwrapArray(data);
@@ -105,7 +125,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       setMedicinesError(response.message || "Medicines could not be loaded.");
     }
     setMedicinesLoading(false);
-  }, []);
+  }, [intakeFacilityId]);
   useEffect(() => {
     void loadMedicines();
   }, [loadMedicines]);
@@ -246,7 +266,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       expiry: expiryDate,
       quantity: parsedQuantity,
       unit: sellingUnit,
-      facilityId: userData.user?.hospital?.id,
+      facilityId: intakeFacilityId,
     });
     setSavingBatch(false);
     notifyResult(
@@ -418,7 +438,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
                 .filter(Boolean)
                 .join(" · "),
             }))}
-            facilityId={userData.user?.hospital?.id}
+            facilityId={intakeFacilityId}
             canCreate={canEditStock}
             optionsLoading={medicinesLoading}
             optionsError={medicinesError}
