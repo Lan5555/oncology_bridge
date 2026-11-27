@@ -71,6 +71,8 @@ export class Routes {
 
   static INVENTORY = (params = "") =>
     `/api/inventory${params ? `?${params}` : ""}`;
+  static INVENTORY_INTAKE_MEDICINES = (page = 1, limit = 100) =>
+    `/api/inventory/intake-medicines${query({ page, limit })}`;
   static INVENTORY_ITEM = (itemId: string) => `/api/inventory/${id(itemId)}`;
   static INVENTORY_QUARANTINE = (itemId: string) =>
     `${Routes.INVENTORY_ITEM(itemId)}/quarantine`;

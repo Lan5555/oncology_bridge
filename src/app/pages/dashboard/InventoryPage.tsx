@@ -15,7 +15,6 @@ import { notifyResult } from "@/app/lib/notifications";
 import { useProvider } from "@/app/providers/provider";
 import type { InventoryRecord } from "@/app/services/bridge-data/bridge-data-service";
 import { INVENTORY_SERVICE } from "@/app/services/inventory-service/inventory-service";
-import { MEDICINE_SERVICE } from "@/app/services/medicine-service/medicine-service";
 import { unwrapArray } from "@/app/services/response-utils";
 import type { ModalId, PageId } from "../../lib/types";
 
@@ -45,7 +44,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
   const [entryView, setEntryView] = useState<"standard" | "graph">("standard");
   const [graphOpened, setGraphOpened] = useState(false);
   const { userData } = useProvider();
-  const intakeFacilityId = userData.user?.hospital?.id;
+  const [intakeFacilityId, setIntakeFacilityId] = useState<string>();
   const canEditStock =
     userData.user?.permissions.includes("inventory.manage") ?? false;
   const [editBatch, setEditBatch] = useState<EditableInventoryBatch | null>(
@@ -82,26 +81,18 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
     const request = ++medicineRequest.current;
     if (page === 1) {
       setMedicineId("");
+      setIntakeFacilityId(undefined);
       setMedicines([]);
       setMedicinePage(0);
       setMoreMedicines(false);
     }
-    if (!intakeFacilityId) {
-      setMedicinesLoading(false);
-      setMedicinesError("Your account needs a facility to add stock.");
-      return;
-    }
     setMedicinesLoading(true);
     setMedicinesError("");
-    const query = new URLSearchParams({
-      page: String(page),
-      limit: "100",
-      facilityId: intakeFacilityId,
-    });
-    const response = await MEDICINE_SERVICE.list(query.toString());
+    const response = await INVENTORY_SERVICE.listIntakeMedicines(page);
     if (request !== medicineRequest.current) return;
     if (response.success) {
       const data = response.data;
+      setIntakeFacilityId(data?.facilityId);
       const rawRows = unwrapArray(data);
       const rows = rawRows.filter(
         (medicine) => !medicineUnavailable(medicine),
@@ -125,7 +116,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       setMedicinesError(response.message || "Medicines could not be loaded.");
     }
     setMedicinesLoading(false);
-  }, [intakeFacilityId]);
+  }, []);
   useEffect(() => {
     void loadMedicines();
   }, [loadMedicines]);
@@ -251,6 +242,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
     const parsedQuantity = Number(quantity);
     if (
       savingBatch ||
+      !intakeFacilityId ||
       !medicines.some((medicine) => String(medicine.id) === medicineId) ||
       !batchNumber.trim() ||
       !expiryDate ||
@@ -439,7 +431,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
                 .join(" · "),
             }))}
             facilityId={intakeFacilityId}
-            canCreate={canEditStock}
+            canCreate={Boolean(intakeFacilityId)}
             optionsLoading={medicinesLoading}
             optionsError={medicinesError}
             hasMore={moreMedicines}
@@ -552,7 +544,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
           <button
             className="rounded-lg bg-p px-4 py-2.5 text-sm font-semibold text-white hover:bg-pd"
             type="submit"
-            disabled={savingBatch || !medicineId || !sellingUnit}
+            disabled={savingBatch || !intakeFacilityId || !medicineId || !sellingUnit}
           >
             {savingBatch ? "Adding…" : "Add batch"}
           </button>
@@ -572,7 +564,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
             ) : (
               <p>
                 {!medicinesLoading && !medicines.length
-                  ? "Add a medicine in the Medicines catalogue first, then refresh this list."
+                  ? "No active medicines are available for stock intake at your facility."
                   : "Select the catalogue entry that matches this batch, including its brand and strength."}
               </p>
             )}

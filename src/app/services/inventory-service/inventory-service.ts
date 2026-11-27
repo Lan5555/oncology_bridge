@@ -5,6 +5,9 @@ class InventoryService extends CoreService {
   async list(params = "") {
     return await this.get(Routes.INVENTORY(params));
   }
+  async listIntakeMedicines(page = 1) {
+    return await this.get(Routes.INVENTORY_INTAKE_MEDICINES(page));
+  }
   async create(payload: unknown) {
     return await this.send(Routes.INVENTORY(), payload);
   }
