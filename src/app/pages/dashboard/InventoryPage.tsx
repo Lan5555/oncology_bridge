@@ -14,19 +14,13 @@ import {
 import { notifyResult } from "@/app/lib/notifications";
 import { useProvider } from "@/app/providers/provider";
 import type { InventoryRecord } from "@/app/services/bridge-data/bridge-data-service";
-import { INVENTORY_SERVICE } from "@/app/services/inventory-service/inventory-service";
+import {
+  INVENTORY_SERVICE,
+  type IntakeMedicine,
+  readIntakeMedicines,
+} from "@/app/services/inventory-service/inventory-service";
 import { unwrapArray } from "@/app/services/response-utils";
 import type { ModalId, PageId } from "../../lib/types";
-
-type CatalogueMedicine = {
-  id: string;
-  generic_name?: string;
-  brand_name?: string;
-  brand?: string;
-  strength?: string;
-  dosage_form?: string;
-  gtin?: string;
-};
 
 interface InventoryPageProps {
   onNav: (id: PageId) => void;
@@ -65,7 +59,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
     Record<string, number | null>
   >({});
   const [medicineId, setMedicineId] = useState("");
-  const [medicines, setMedicines] = useState<CatalogueMedicine[]>([]);
+  const [medicines, setMedicines] = useState<IntakeMedicine[]>([]);
   const [medicinesLoading, setMedicinesLoading] = useState(true);
   const [medicinesError, setMedicinesError] = useState("");
   const [medicinePage, setMedicinePage] = useState(0);
@@ -90,13 +84,12 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
     setMedicinesError("");
     const response = await INVENTORY_SERVICE.listIntakeMedicines(page);
     if (request !== medicineRequest.current) return;
-    if (response.success) {
-      const data = response.data;
-      setIntakeFacilityId(data?.facilityId);
-      const rawRows = unwrapArray(data);
-      const rows = rawRows.filter(
-        (medicine) => !medicineUnavailable(medicine),
-      ) as CatalogueMedicine[];
+    const data = response.success
+      ? readIntakeMedicines(response.data, page)
+      : null;
+    if (data) {
+      setIntakeFacilityId(data.facilityId);
+      const rows = data.items.filter((medicine) => !medicineUnavailable(medicine));
       setMedicines((current) => {
         const combined = page === 1 ? rows : [...current, ...rows];
         return [
@@ -106,11 +99,10 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
         ];
       });
       setMedicinePage(page);
-      const total = data?.total ?? data?.pagination?.total ?? data?.meta?.total;
-      const limit =
-        data?.limit ?? data?.pagination?.limit ?? data?.meta?.limit ?? 100;
-      setMoreMedicines(
-        typeof total === "number" && rawRows.length > 0 && page * limit < total,
+      setMoreMedicines(data.hasMore);
+    } else if (response.success) {
+      setMedicinesError(
+        "Stock intake received an incomplete medicine list from the server. Try refreshing the list.",
       );
     } else {
       setMedicinesError(response.message || "Medicines could not be loaded.");
@@ -469,7 +461,9 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
                   ? "Loading medicines…"
                   : medicines.length
                     ? "Select a medicine"
-                    : "No medicines available"}
+                    : medicinesError
+                      ? "Medicines could not be loaded"
+                      : "No medicines available"}
               </option>
               {medicines.map((medicine) => (
                 <option key={medicine.id} value={String(medicine.id)}>

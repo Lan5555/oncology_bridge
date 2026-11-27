@@ -57,6 +57,30 @@ test("prescription writes never borrow a stored admin session", async () => {
   assert.ok(app.requests.every((request) => request.headers.Authorization === undefined));
 });
 
+test("stock intake accepts facility-scoped medicine pages and distinguishes an incomplete response from an empty list", async () => {
+  const payload = { facilityId: "facility-id", items: [{ id: "medicine-id" }], page: 1, limit: 100, total: 1 };
+  const app = setup(true, 200, payload);
+  const { INVENTORY_SERVICE, readIntakeMedicines } = app.load("src/app/services/inventory-service/inventory-service.ts");
+  const response = await INVENTORY_SERVICE.listIntakeMedicines();
+  assert.equal(app.requests[0].url, "https://backend.test/api/inventory/intake-medicines?page=1&limit=100");
+  assert.equal(app.requests[0].headers.Authorization, "Bearer facility-token");
+  assert.equal(readIntakeMedicines(response.data, 1).items[0].id, "medicine-id");
+
+  const empty = { ...payload, items: [], total: 0 };
+  assert.equal(readIntakeMedicines(empty, 1).items.length, 0);
+  assert.equal(readIntakeMedicines({ ...empty, facilityId: undefined }, 1), null);
+  assert.equal(readIntakeMedicines({ ...payload, items: [] }, 1), null);
+  assert.equal(readIntakeMedicines({ ...payload, limit: 1, total: 2 }, 1).hasMore, true);
+  assert.equal(readIntakeMedicines("<html>Unexpected response</html>", 1), null);
+});
+
+test("stock intake does not borrow a stored network admin session", async () => {
+  const app = setup(false);
+  const { INVENTORY_SERVICE } = app.load("src/app/services/inventory-service/inventory-service.ts");
+  await INVENTORY_SERVICE.listIntakeMedicines();
+  assert.equal(app.requests[0].headers.Authorization, undefined);
+});
+
 test("admin prescription review uses admin bearer tokens and exact decision payloads", async () => {
   const app = setup();
   const { ADMIN_PRESCRIPTION_SERVICE: service } = app.load("src/app/services/admin-service/admin-prescription-service.ts");
