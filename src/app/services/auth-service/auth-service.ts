@@ -17,6 +17,19 @@ class AuthService extends CoreService {
     return await this.send(Routes.SIGN_IN, payload, { auth: false });
   }
 
+  public async verifyEmail(payload: { email: string; code: string }) {
+    return await this.send(Routes.VERIFY_EMAIL, payload, { auth: false });
+  }
+
+  public async resendVerificationCode(payload: {
+    email: string;
+    password: string;
+  }) {
+    return await this.send(Routes.RESEND_VERIFICATION_CODE, payload, {
+      auth: false,
+    });
+  }
+
   public async signOut(id: string) {
     return await this.get(Routes.SIGN_OUT(id));
   }

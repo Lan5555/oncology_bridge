@@ -35,6 +35,8 @@ export class Routes {
   static ADMIN_ORDER_FULFILLMENT = (orderId: string) =>
     `${Routes.ADMIN_ORDER(orderId)}/fulfillment`;
   static SIGN_IN = "/auth/api/login";
+  static VERIFY_EMAIL = "/auth/api/verify-email";
+  static RESEND_VERIFICATION_CODE = "/auth/api/resend-verification-code";
   static SIGN_OUT = (userId: string) => `/auth/api/log-out/${id(userId)}`;
   static PING_SERVER = "/auth/api/ping-server";
   static REFRESH = "/auth/api/refresh";

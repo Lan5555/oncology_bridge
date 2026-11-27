@@ -6,7 +6,6 @@ import {
   Boxes,
   Building2,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -29,7 +28,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ACCOUNT_TYPES,
@@ -63,6 +62,8 @@ const STEPS = [
   { id: 4, label: "Verification" },
 ] as const;
 
+const VERIFICATION_RESEND_SECONDS = 60;
+
 const ACCOUNT_ICONS: Record<AccountType, typeof Stethoscope> = {
   DOCTOR: Stethoscope,
   PHARMACIST: Pill,
@@ -84,7 +85,19 @@ export default function AuthPages({
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [registrationNotice, setRegistrationNotice] = useState("");
-  const [registrationSubmitted, setRegistrationSubmitted] = useState(false);
+  const [emailVerification, setEmailVerification] = useState<{
+    email: string;
+    password: string;
+    afterSignup: boolean;
+  } | null>(null);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verificationError, setVerificationError] = useState("");
+  const [resendNotice, setResendNotice] = useState("");
+  const [verificationAction, setVerificationAction] = useState<
+    "verify" | "resend" | null
+  >(null);
+  const [resendAvailableAt, setResendAvailableAt] = useState(0);
+  const [resendSeconds, setResendSeconds] = useState(0);
   const [registrationMode, setRegistrationMode] = useState<
     "CREATE_FACILITY" | "JOIN_FACILITY"
   >("CREATE_FACILITY");
@@ -125,7 +138,25 @@ export default function AuthPages({
   }, []);
 
   useEffect(() => {
-    if (view !== "register" || registrationMode !== "JOIN_FACILITY") return;
+    if (!resendAvailableAt) return;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(
+        0,
+        Math.ceil((resendAvailableAt - Date.now()) / 1000),
+      );
+      setResendSeconds(seconds);
+      if (seconds === 0) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendAvailableAt]);
+
+  useEffect(() => {
+    if (
+      view !== "register" ||
+      emailVerification ||
+      registrationMode !== "JOIN_FACILITY"
+    )
+      return;
     let current = true;
     const timer = window.setTimeout(() => {
       setFacilitiesLoading(true);
@@ -150,7 +181,7 @@ export default function AuthPages({
       current = false;
       window.clearTimeout(timer);
     };
-  }, [view, registrationMode, facilitySearch]);
+  }, [view, emailVerification, registrationMode, facilitySearch]);
 
   // --- Theme tokens: white surfaces + dark navy/blue accent ---
 
@@ -182,12 +213,114 @@ export default function AuthPages({
     return deviceID;
   }
 
-  const handleLogin = async (e: any) => {
+  const startResendCooldown = (seconds: number) => {
+    setResendSeconds(seconds);
+    setResendAvailableAt(seconds > 0 ? Date.now() + seconds * 1000 : 0);
+  };
+
+  const openEmailVerification = (
+    credentials: { email: string; password: string },
+    afterSignup: boolean,
+  ) => {
+    setEmailVerification({ ...credentials, afterSignup });
+    setVerificationCode("");
+    setVerificationError("");
+    setResendNotice("");
+    setRegistrationNotice("");
+    setPassword("");
+    setRegisterPassword("");
+    setConfirmPassword("");
+    startResendCooldown(afterSignup ? VERIFICATION_RESEND_SECONDS : 0);
+  };
+
+  const returnToSignIn = (verified: boolean) => {
+    if (!emailVerification) return;
+    setEmail(emailVerification.email);
+    setEmailVerification(null);
+    setVerificationCode("");
+    startResendCooldown(0);
+    setShowPassword(false);
+    if (verified) {
+      toast.success("Email verified.");
+      if (emailVerification.afterSignup) {
+        setRegistrationNotice(
+          registrationMode === "JOIN_FACILITY"
+            ? "Your email is verified. You can sign in once your facility membership and licence are approved."
+            : "Your email is verified. You can sign in once your facility and licence are approved.",
+        );
+      }
+    }
+    onShowAuth("login");
+  };
+
+  const handleVerifyEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (
+      !emailVerification ||
+      verificationAction ||
+      !/^[0-9]{6}$/.test(verificationCode)
+    )
+      return;
+    setVerificationAction("verify");
+    setVerificationError("");
+    setResendNotice("");
+    const response = await AUTH_SERVICE.verifyEmail({
+      email: emailVerification.email,
+      code: verificationCode,
+    });
+    setVerificationAction(null);
+    if (response.success && response.data?.emailVerified === true) {
+      returnToSignIn(true);
+      return;
+    }
+    setVerificationError(
+      response.status === 400
+        ? "This code is invalid, expired, or has reached its attempt limit. Check the code or request a new one."
+        : "We couldn’t verify your email right now. Please try again.",
+    );
+  };
+
+  const handleResendVerification = async () => {
+    if (
+      !emailVerification ||
+      verificationAction ||
+      Date.now() < resendAvailableAt
+    )
+      return;
+    setVerificationAction("resend");
+    setVerificationError("");
+    setResendNotice("");
+    const { email, password } = emailVerification;
+    const response = await AUTH_SERVICE.resendVerificationCode({
+      email,
+      password,
+    });
+    setVerificationAction(null);
+    if (!response.success) {
+      setVerificationError(
+        "We couldn’t request a code right now. Please try again.",
+      );
+      return;
+    }
+    startResendCooldown(
+      response.data?.resendAfterSeconds ?? VERIFICATION_RESEND_SECONDS,
+    );
+    setResendNotice(
+      "If verification is pending and the credentials are correct, a code will be emailed when available.",
+    );
+  };
+
+  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitting(true);
-    const payload = { email, password };
+    const payload = { email: email.trim(), password };
     const res = await AUTH_SERVICE.signIn(payload);
     const responseCode = (res.code ?? "").toUpperCase();
+    if (!res.success && responseCode === "EMAIL_VERIFICATION_REQUIRED") {
+      openEmailVerification(payload, false);
+      setSubmitting(false);
+      return;
+    }
     const responseMessage = res.message ?? "";
     const pendingReview =
       [
@@ -224,7 +357,7 @@ export default function AuthPages({
     }
   };
 
-  const handleRegisterSubmit = async (e: any) => {
+  const handleRegisterSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!accountType) return;
     setSubmitting(true);
@@ -242,6 +375,7 @@ export default function AuthPages({
       verification_status: verification.status,
       registry_result: verification.registryResult,
     };
+    const credentials = { email: workEmail.trim(), password: confirmPassword };
     const selectedFacility = publicFacilities.find(
       (facility) => String(facility.id) === selectedFacilityId,
     );
@@ -255,8 +389,7 @@ export default function AuthPages({
               first_name: adminFirstName,
               last_name: adminLastName,
               phone: adminPhone,
-              email: workEmail,
-              password: confirmPassword,
+              ...credentials,
               device_id: getOrCreateDeviceID(),
             },
           }
@@ -278,8 +411,7 @@ export default function AuthPages({
               first_name: adminFirstName,
               last_name: adminLastName,
               phone: adminPhone,
-              email: workEmail,
-              password: confirmPassword,
+              ...credentials,
               device_id: getOrCreateDeviceID(),
             },
           };
@@ -287,24 +419,19 @@ export default function AuthPages({
       registrationMode === "JOIN_FACILITY"
         ? await FACILITY_SERVICE.registerUserToFacility(payload)
         : await FACILITY_SERVICE.registerFacility(payload);
-    if (res.success && res.data) {
+    if (res.success) {
       setSubmitting(false);
-      const facility =
-        registrationMode === "JOIN_FACILITY"
-          ? FacilityResponse.fromJson({
-              facility: selectedFacility,
-              admin: (res.data as any).user ?? (res.data as any).admin,
-            })
-          : FacilityResponse.fromJson(res.data);
-      setFacilityResponse(facility);
-      setRegistrationNotice(
-        res.message ||
-          (registrationMode === "JOIN_FACILITY"
-            ? "Your request to join this facility was submitted. The facility administrator must review it, and your licence must be verified before access is enabled."
-            : "Your registration was received and is awaiting facility and licence review."),
-      );
-      setRegistrationSubmitted(true);
-      toast.success("Registration submitted for review.");
+      if (res.data) {
+        const facility =
+          registrationMode === "JOIN_FACILITY"
+            ? FacilityResponse.fromJson({
+                facility: selectedFacility,
+                admin: res.data.user ?? res.data.admin,
+              })
+            : FacilityResponse.fromJson(res.data);
+        setFacilityResponse(facility);
+      }
+      openEmailVerification(credentials, true);
     } else {
       const message =
         res.status === 409
@@ -312,7 +439,8 @@ export default function AuthPages({
           : res.status === 429
             ? res.message ||
               "Too many registration attempts. Please wait before trying again."
-            : res.message;
+            : res.message ||
+              "Registration is temporarily unavailable. Please try again.";
       toast.error(message);
       setSubmitting(false);
     }
@@ -355,14 +483,14 @@ export default function AuthPages({
     setFacilityType(type === "PHARMACY_STORE" ? "PHARMACY" : "");
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Each registration step and completion screen must reset keyboard focus and scroll position.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Auth screen changes must reset keyboard focus and scroll position.
   useEffect(() => {
-    if (isLogin || !isMounted) return;
+    if (!isMounted) return;
     const heading = cardRef.current?.querySelector<HTMLElement>("h2");
     heading?.setAttribute("tabindex", "-1");
     heading?.focus({ preventScroll: true });
     cardRef.current?.scrollIntoView({ block: "start" });
-  }, [registerStep, registrationSubmitted, isLogin, isMounted]);
+  }, [registerStep, emailVerification, isLogin, isMounted]);
 
   const goNext = () =>
     setRegisterStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s));
@@ -474,9 +602,129 @@ export default function AuthPages({
         <div
           ref={cardRef}
           className={auth.card}
-          data-view={isLogin ? "login" : "register"}
+          data-view={isLogin || emailVerification ? "login" : "register"}
         >
-          {isLogin ? (
+          {emailVerification ? (
+            <section aria-labelledby="email-verification-title">
+              <div className={auth.intro}>
+                <span className={auth.loginMark}>
+                  <Mail className="size-6" aria-hidden="true" />
+                </span>
+                <h2
+                  id="email-verification-title"
+                  className={`text-2xl font-bold tracking-tight ${headingText}`}
+                >
+                  Verify your email
+                </h2>
+                <p className={`text-sm ${mutedText}`}>
+                  Enter the six-digit code sent to{" "}
+                  <strong className="break-all">
+                    {emailVerification.email}
+                  </strong>
+                  .
+                </p>
+              </div>
+              <form className="mt-6 space-y-4" onSubmit={handleVerifyEmail}>
+                <div>
+                  <label
+                    htmlFor="email-verification-code"
+                    className={`mb-1.5 block text-sm font-medium ${labelText}`}
+                  >
+                    Verification code
+                  </label>
+                  <input
+                    id="email-verification-code"
+                    name="code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    required
+                    readOnly={verificationAction !== null}
+                    aria-describedby="email-verification-help"
+                    value={verificationCode}
+                    onChange={(event) => {
+                      setVerificationCode(
+                        event.target.value.replace(/[^0-9]/g, ""),
+                      );
+                      setVerificationError("");
+                    }}
+                    className={`${inputClasses} font-mono tracking-[0.3em]`}
+                  />
+                  <p
+                    id="email-verification-help"
+                    className={`mt-2 text-xs ${mutedText}`}
+                  >
+                    The code expires after 10 minutes or five incorrect
+                    attempts.
+                  </p>
+                </div>
+                {verificationError && (
+                  <p
+                    role="alert"
+                    className={`text-sm ${isDark ? "text-red-300" : "text-red-700"}`}
+                  >
+                    {verificationError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={
+                    verificationAction !== null || verificationCode.length !== 6
+                  }
+                  className="w-full rounded-lg py-3 text-sm font-semibold disabled:opacity-60"
+                  style={{
+                    backgroundColor: accent,
+                    color: isDark ? "#020617" : "#FFFFFF",
+                  }}
+                >
+                  {verificationAction === "verify"
+                    ? "Verifying..."
+                    : "Verify email"}
+                </button>
+              </form>
+              <div
+                className={`mt-4 flex flex-wrap items-center gap-3 text-sm ${mutedText}`}
+              >
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={verificationAction !== null || resendSeconds > 0}
+                  className="font-semibold hover:underline disabled:opacity-60 disabled:no-underline"
+                  style={{ color: accent }}
+                >
+                  {verificationAction === "resend"
+                    ? "Requesting..."
+                    : "Resend code"}
+                </button>
+                {resendSeconds > 0 && (
+                  <span>Available in {resendSeconds}s</span>
+                )}
+              </div>
+              {resendNotice && (
+                <output className={`mt-2 block text-sm ${mutedText}`}>
+                  {resendNotice}
+                </output>
+              )}
+              {emailVerification.afterSignup && (
+                <p className={`mt-4 text-sm ${mutedText}`}>
+                  {registrationMode === "JOIN_FACILITY"
+                    ? "Facility membership and licence review are still required."
+                    : "Facility and licence review are still required."}
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={verificationAction !== null}
+                onClick={() => returnToSignIn(false)}
+                className={`mt-6 inline-flex items-center gap-2 text-sm font-medium hover:underline disabled:opacity-60 ${mutedText}`}
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Return to sign in
+              </button>
+            </section>
+          ) : isLogin ? (
             <>
               {/* Header */}
               <div className={auth.intro}>
@@ -571,7 +819,6 @@ export default function AuthPages({
                     onClick={() => {
                       onShowAuth("register");
                       setRegisterStep(1);
-                      setRegistrationSubmitted(false);
                       setRegistrationNotice("");
                     }}
                   >
@@ -632,7 +879,6 @@ export default function AuthPages({
                   onClick={() => {
                     onShowAuth("register");
                     setRegisterStep(1);
-                    setRegistrationSubmitted(false);
                     setRegistrationNotice("");
                   }}
                   className={`text-sm transition-colors ${mutedText}`}
@@ -647,113 +893,6 @@ export default function AuthPages({
                 </button>
               </div>
             </>
-          ) : registrationSubmitted ? (
-            <section
-              aria-labelledby="registration-status-title"
-              className="py-3"
-            >
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1B3A6B]/10 text-[#1B3A6B] dark:bg-[#4C8DFF]/15 dark:text-[#8BB5FF]">
-                <Clock className="h-8 w-8" aria-hidden="true" />
-              </div>
-              <div className="mt-6 text-center">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#1B3A6B] dark:text-[#8BB5FF]">
-                  {registrationMode === "JOIN_FACILITY"
-                    ? "Join request received"
-                    : "Application received"}
-                </p>
-                <h2
-                  id="registration-status-title"
-                  className={`mt-2 text-2xl font-bold tracking-tight ${headingText}`}
-                >
-                  Verification is in progress
-                </h2>
-                <p
-                  className={`mx-auto mt-3 max-w-md text-sm leading-6 ${mutedText}`}
-                >
-                  {registrationMode === "JOIN_FACILITY"
-                    ? "Your request is with the selected facility and our licence review team. We’ll let you know when both decisions are complete."
-                    : "Your facility and licence details are with our review team. We’ll let you know when a decision is made."}{" "}
-                  Your account will be ready to sign in after approval.
-                </p>
-              </div>
-
-              <ol className="mt-8 space-y-4">
-                <li className="flex items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className={`text-sm font-semibold ${headingText}`}>
-                      {registrationMode === "JOIN_FACILITY"
-                        ? "Join request submitted"
-                        : "Registration submitted"}
-                    </p>
-                    <p className={`mt-0.5 text-xs ${mutedText}`}>
-                      Your details have been received securely.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-300">
-                    <Clock className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className={`text-sm font-semibold ${headingText}`}>
-                      {registrationMode === "JOIN_FACILITY"
-                        ? "Facility membership and licence review"
-                        : "Facility and licence review"}
-                    </p>
-                    <p className={`mt-0.5 text-xs ${mutedText}`}>
-                      {registrationMode === "JOIN_FACILITY"
-                        ? "The facility administrator reviews your access request; our team verifies your licence."
-                        : "We’re checking the submitted information before enabling access."}
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${isDark ? "border-[#29456F] text-[#8CA0BE]" : "border-[#D5DFEC] text-slate"}`}
-                  >
-                    3
-                  </span>
-                  <div>
-                    <p className={`text-sm font-semibold ${headingText}`}>
-                      Sign in after approval
-                    </p>
-                    <p className={`mt-0.5 text-xs ${mutedText}`}>
-                      Your account remains inactive while review is pending.
-                    </p>
-                  </div>
-                </li>
-              </ol>
-
-              <div
-                className={`mt-7 rounded-xl border p-4 text-sm leading-6 ${isDark ? "border-[#29456F] bg-[#0A1628]/70 text-[#C7D4E8]" : "border-[#DCE6F2] bg-[#F6F9FD] text-[#40516B]"}`}
-              >
-                <div className="flex items-start gap-2.5">
-                  <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#4C8DFF]"
-                    aria-hidden="true"
-                  />
-                  <p>{registrationNotice}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onShowAuth("login")}
-                className="mt-6 w-full rounded-lg py-3 text-sm font-semibold text-white transition-colors hover:opacity-90"
-                style={{
-                  backgroundColor: accent,
-                  color: isDark ? "#020617" : "#FFFFFF",
-                }}
-              >
-                Return to sign in
-              </button>
-              <p className={`mt-3 text-center text-xs ${mutedText}`}>
-                You can sign in once your facility and licence are approved.
-              </p>
-            </section>
           ) : (
             <>
               {/* Header */}
