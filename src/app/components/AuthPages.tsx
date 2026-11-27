@@ -6,6 +6,7 @@ import {
   Boxes,
   Building2,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -28,7 +29,13 @@ import {
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import {
   ACCOUNT_TYPES,
@@ -63,6 +70,8 @@ const STEPS = [
 ] as const;
 
 const VERIFICATION_RESEND_SECONDS = 60;
+const CODE_POSITIONS = [0, 1, 2, 3, 4, 5] as const;
+const emptyCode = () => CODE_POSITIONS.map(() => "");
 
 const ACCOUNT_ICONS: Record<AccountType, typeof Stethoscope> = {
   DOCTOR: Stethoscope,
@@ -78,19 +87,24 @@ export default function AuthPages({
   onToggleTheme,
 }: AuthPagesProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const codeInputs = useRef<(HTMLInputElement | null)[]>([]);
   const isLogin = view === "login";
   const isDark = theme === "dark";
   const [isMounted, setIsMounted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [registrationNotice, setRegistrationNotice] = useState("");
+  const [registrationNotice, setRegistrationNotice] = useState<{
+    kind: "verified" | "review";
+    message: string;
+  } | null>(null);
   const [emailVerification, setEmailVerification] = useState<{
     email: string;
     password: string;
     afterSignup: boolean;
   } | null>(null);
-  const [verificationCode, setVerificationCode] = useState("");
+  const [codeDigits, setCodeDigits] = useState(emptyCode);
+  const verificationCode = codeDigits.join("");
   const [verificationError, setVerificationError] = useState("");
   const [resendNotice, setResendNotice] = useState("");
   const [verificationAction, setVerificationAction] = useState<
@@ -223,10 +237,10 @@ export default function AuthPages({
     afterSignup: boolean,
   ) => {
     setEmailVerification({ ...credentials, afterSignup });
-    setVerificationCode("");
+    setCodeDigits(emptyCode());
     setVerificationError("");
     setResendNotice("");
-    setRegistrationNotice("");
+    setRegistrationNotice(null);
     setPassword("");
     setRegisterPassword("");
     setConfirmPassword("");
@@ -237,20 +251,57 @@ export default function AuthPages({
     if (!emailVerification) return;
     setEmail(emailVerification.email);
     setEmailVerification(null);
-    setVerificationCode("");
+    setCodeDigits(emptyCode());
     startResendCooldown(0);
     setShowPassword(false);
-    if (verified) {
-      toast.success("Email verified.");
-      if (emailVerification.afterSignup) {
-        setRegistrationNotice(
+    if (verified && emailVerification.afterSignup) {
+      setRegistrationNotice({
+        kind: "verified",
+        message:
           registrationMode === "JOIN_FACILITY"
-            ? "Your email is verified. You can sign in once your facility membership and licence are approved."
-            : "Your email is verified. You can sign in once your facility and licence are approved.",
-        );
-      }
+            ? "You can sign in once your facility membership and licence are approved."
+            : "You can sign in once your facility and licence are approved.",
+      });
+    } else if (verified) {
+      toast.success("Email verified.");
     }
     onShowAuth("login");
+  };
+
+  const enterCodeDigits = (index: number, digits: string) => {
+    const completeCode = digits.length === CODE_POSITIONS.length;
+    const start = completeCode ? 0 : index;
+    setCodeDigits((current) =>
+      current.map((digit, position) => digits[position - start] ?? digit),
+    );
+    setVerificationError("");
+    codeInputs.current[
+      Math.min(start + digits.length, CODE_POSITIONS.length - 1)
+    ]?.focus();
+  };
+
+  const clearCodeDigit = (index: number) => {
+    setCodeDigits((current) =>
+      current.map((digit, position) => (position === index ? "" : digit)),
+    );
+    setVerificationError("");
+  };
+
+  const handleCodeKey = (
+    event: KeyboardEvent<HTMLInputElement>,
+    index: number,
+  ) => {
+    if (verificationAction) return;
+    if (event.key === "Backspace" && !codeDigits[index] && index > 0) {
+      event.preventDefault();
+      clearCodeDigit(index - 1);
+      codeInputs.current[index - 1]?.focus();
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      const step = event.key === "ArrowLeft" ? -1 : 1;
+      event.preventDefault();
+      codeInputs.current[index + step]?.focus();
+    }
   };
 
   const handleVerifyEmail = async (event: FormEvent<HTMLFormElement>) => {
@@ -339,7 +390,7 @@ export default function AuthPages({
       const message =
         responseMessage ||
         "Your account is awaiting facility and licence review. You cannot sign in until the review is complete.";
-      setRegistrationNotice(message);
+      setRegistrationNotice({ kind: "review", message });
       toast.info(message);
       setSubmitting(false);
       return;
@@ -625,33 +676,52 @@ export default function AuthPages({
                 </p>
               </div>
               <form className="mt-6 space-y-4" onSubmit={handleVerifyEmail}>
-                <div>
-                  <label
-                    htmlFor="email-verification-code"
+                <fieldset aria-describedby="email-verification-help">
+                  <legend
                     className={`mb-1.5 block text-sm font-medium ${labelText}`}
                   >
                     Verification code
-                  </label>
-                  <input
-                    id="email-verification-code"
-                    name="code"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    required
-                    readOnly={verificationAction !== null}
-                    aria-describedby="email-verification-help"
-                    value={verificationCode}
-                    onChange={(event) => {
-                      setVerificationCode(
-                        event.target.value.replace(/[^0-9]/g, ""),
-                      );
-                      setVerificationError("");
-                    }}
-                    className={`${inputClasses} font-mono tracking-[0.3em]`}
-                  />
+                  </legend>
+                  <div className={auth.codeGrid}>
+                    {CODE_POSITIONS.map((index) => (
+                      <input
+                        key={index}
+                        ref={(element) => {
+                          codeInputs.current[index] = element;
+                        }}
+                        aria-label={`Digit ${index + 1} of ${CODE_POSITIONS.length}`}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete={index === 0 ? "one-time-code" : "off"}
+                        maxLength={index === 0 ? CODE_POSITIONS.length : 1}
+                        required
+                        readOnly={verificationAction !== null}
+                        value={codeDigits[index]}
+                        onFocus={(event) => event.currentTarget.select()}
+                        onClick={(event) => event.currentTarget.select()}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          const digits = value.replace(/[^0-9]/g, "");
+                          if (!value) clearCodeDigit(index);
+                          else if (digits.length === CODE_POSITIONS.length)
+                            enterCodeDigits(index, digits);
+                          else if (digits)
+                            enterCodeDigits(index, digits.slice(-1));
+                        }}
+                        onPaste={(event) => {
+                          event.preventDefault();
+                          if (verificationAction) return;
+                          const digits = event.clipboardData
+                            .getData("text")
+                            .replace(/[^0-9]/g, "");
+                          if (digits && digits.length <= CODE_POSITIONS.length)
+                            enterCodeDigits(index, digits);
+                        }}
+                        onKeyDown={(event) => handleCodeKey(event, index)}
+                        className={auth.codeDigit}
+                      />
+                    ))}
+                  </div>
                   <p
                     id="email-verification-help"
                     className={`mt-2 text-xs ${mutedText}`}
@@ -659,7 +729,7 @@ export default function AuthPages({
                     The code expires after 10 minutes or five incorrect
                     attempts.
                   </p>
-                </div>
+                </fieldset>
                 {verificationError && (
                   <p
                     role="alert"
@@ -749,9 +819,25 @@ export default function AuthPages({
 
               {registrationNotice && (
                 <output
-                  className={`mt-4 rounded-lg border px-4 py-3 text-sm ${isDark ? "border-amber-500/30 bg-amber-500/10 text-amber-200" : "border-amber-200 bg-amber-50 text-amber-900"}`}
+                  className={auth.registrationNotice}
+                  data-kind={registrationNotice.kind}
                 >
-                  {registrationNotice}
+                  {registrationNotice.kind === "verified" ? (
+                    <CheckCircle2
+                      className={auth.noticeIcon}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Clock className={auth.noticeIcon} aria-hidden="true" />
+                  )}
+                  <span>
+                    <strong className={auth.noticeTitle}>
+                      {registrationNotice.kind === "verified"
+                        ? "Email verified"
+                        : "Approval pending"}
+                    </strong>
+                    {registrationNotice.message}
+                  </span>
                 </output>
               )}
 
@@ -819,7 +905,7 @@ export default function AuthPages({
                     onClick={() => {
                       onShowAuth("register");
                       setRegisterStep(1);
-                      setRegistrationNotice("");
+                      setRegistrationNotice(null);
                     }}
                   >
                     Create account
@@ -879,7 +965,7 @@ export default function AuthPages({
                   onClick={() => {
                     onShowAuth("register");
                     setRegisterStep(1);
-                    setRegistrationNotice("");
+                    setRegistrationNotice(null);
                   }}
                   className={`text-sm transition-colors ${mutedText}`}
                 >

@@ -318,6 +318,66 @@
 .intro {
   margin-bottom: 8px;
 }
+.registrationNotice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #efd394;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #724500;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.registrationNotice[data-kind="verified"] {
+  border-color: #a8d9c1;
+  background: #eaf8f0;
+  color: #175c40;
+}
+.page[data-theme="dark"] .registrationNotice {
+  border-color: #795831;
+  background: #332719;
+  color: #ffe0a7;
+}
+.page[data-theme="dark"] .registrationNotice[data-kind="verified"] {
+  border-color: #315f50;
+  background: #132e27;
+  color: #b3ebd0;
+}
+.noticeIcon {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.noticeTitle {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+.codeGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(5px, 2vw, 10px);
+  width: 100%;
+  max-width: 350px;
+}
+.card form .codeGrid > input.codeDigit {
+  min-height: 50px;
+  padding: 0;
+  border: 1px solid var(--auth-line);
+  border-radius: 10px;
+  color: var(--g800);
+  font-family: ui-monospace, monospace;
+  font-size: 21px;
+  font-weight: 600;
+  text-align: center;
+}
+.card form .codeGrid > input.codeDigit:focus {
+  border-color: var(--auth-accent);
+}
 .loginActions {
   display: flex;
   flex-wrap: wrap;
