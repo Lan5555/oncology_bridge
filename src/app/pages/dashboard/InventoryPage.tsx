@@ -37,6 +37,9 @@ const TAB_OPTIONS = [
 const InventoryPage: React.FC<InventoryPageProps> = () => {
   const [entryView, setEntryView] = useState<"standard" | "graph">("standard");
   const [graphOpened, setGraphOpened] = useState(false);
+  const intakeFormRef = useRef<HTMLFormElement>(null);
+  const intakeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const intakeMedicineRef = useRef<HTMLSelectElement>(null);
   const { userData } = useProvider();
   const [intakeFacilityId, setIntakeFacilityId] = useState<string>();
   const canEditStock =
@@ -333,9 +336,15 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-[7px] rounded-lg text-[12.5px] font-semibold cursor-pointer transition duration-150 whitespace-nowrap [&_svg]:size-[14px] [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 max-md:w-full max-md:justify-center bg-p text-white hover:bg-pd"
             onClick={() => {
               setEntryView("standard");
-              requestAnimationFrame(() =>
-                document.getElementById("intake-drug")?.focus(),
-              );
+              requestAnimationFrame(() => {
+                intakeFormRef.current?.scrollIntoView({ block: "start" });
+                const medicine = intakeMedicineRef.current;
+                const target =
+                  medicine && !medicine.disabled
+                    ? medicine
+                    : intakeHeadingRef.current;
+                target?.focus({ preventScroll: true });
+              });
             }}
           >
             <svg viewBox="0 0 24 24" role="img" aria-label="Log New Stock">
@@ -438,14 +447,25 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       )}
       <div hidden={entryView !== "standard"}>
         <form
-          className="mb-6 grid grid-cols-1 items-end gap-3 rounded-xl border border-g200 bg-w p-5 md:grid-cols-2 xl:grid-cols-[minmax(180px,1.5fr)_minmax(120px,1fr)_minmax(140px,1fr)_110px_100px_auto]"
+          ref={intakeFormRef}
+          aria-labelledby="intake-heading"
+          className="mb-6 grid scroll-mt-24 grid-cols-1 items-end gap-3 rounded-xl border border-g200 bg-w p-5 md:grid-cols-2 xl:grid-cols-[minmax(180px,1.5fr)_minmax(120px,1fr)_minmax(140px,1fr)_110px_100px_auto]"
           onSubmit={(event: FormEvent<HTMLFormElement>) => void addBatch(event)}
         >
+          <h2
+            ref={intakeHeadingRef}
+            id="intake-heading"
+            tabIndex={-1}
+            className="col-span-full text-base font-semibold text-g900"
+          >
+            Add stock batch
+          </h2>
           <div>
             <label htmlFor="intake-drug">Medicine</label>
             <select
               className="w-full rounded-lg border border-g200 bg-w px-3 py-2.5 text-sm text-g900"
               id="intake-drug"
+              ref={intakeMedicineRef}
               onChange={(event) => setMedicineId(event.target.value)}
               required
               disabled={
