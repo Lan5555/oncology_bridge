@@ -1,0 +1,773 @@
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=24mm,headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs,longtable,array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{112F52}
+\definecolor{teal}{HTML}{007977}
+\definecolor{gold}{HTML}{C08A30}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,
+  pdftitle={Oncosourz User Manual},pdfauthor={Oncosourz},
+  pdfsubject={Using the Oncosourz web application}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 2pt}
+\setlength{\emergencystretch}{2em}
+\setlist{leftmargin=*,itemsep=3pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\setcounter{tocdepth}{1}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{navy}{Oncosourz User Manual}}
+\fancyhead[R]{\small\textcolor{navy}{\nouppercase{\leftmark}}}
+\fancyfoot[C]{\small\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}
+  \renewcommand{\headrulewidth}{0pt}}
+\newcommand{\ui}[1]{\textbf{#1}}
+\newcommand{\then}{\enspace\(\rightarrow\)\enspace}
+\newcommand{\seechapter}[1]{Chapter~\ref{#1}}
+\newcommand{\seesection}[1]{Section~\ref{#1}}
+
+\begin{document}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{31mm}
+  {\large\scshape\textcolor{teal}{Oncosourz}\par}
+  \vspace{7mm}
+  {\fontsize{40}{46}\selectfont\bfseries\textcolor{navy}{User manual}\par}
+  \vspace{6mm}
+  {\color{gold}\rule{38mm}{1.4pt}\par}
+  \vspace{8mm}
+  {\Large\textcolor{navy}{Facility workspace, Marketplace\\[2pt]
+  and administration}\par}
+  \vfill
+  {\large 28 November 2026\par}
+  \vspace{2mm}
+  {\normalsize For facility teams, platform administrators, invoice payers
+  and research partners.\par}
+\end{titlepage}
+
+\frontmatter
+\tableofcontents
+\mainmatter
+
+\chapter{Find your workspace}
+\label{ch:start}
+
+Use the public site to learn about the network, open an invoice or contact
+the research team. Use the facility workspace to work with your
+organisation's records. The Admin panel has a separate sign-in for staff
+who administer the platform.
+
+\section{Where to start}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash\bfseries}p{.24\linewidth}
+                       >{\raggedright\arraybackslash}p{.70\linewidth}@{}}
+\toprule
+Your task & Open this part of the manual \\
+\midrule
+\endhead
+Set up or join a facility & \seechapter{ch:access} covers registration,
+email, membership and licence review. \\
+Buy medicine or pay an invoice & \seechapter{ch:buy} covers Marketplace
+checkout, public invoice payment and tracking purchases. \\
+Work with prescriptions & \seechapter{ch:rx} covers the prescription
+register, creation and authorization. \\
+Receive or sell stock & \seechapter{ch:stock} covers medicines and
+batches. \seechapter{ch:sell} covers Marketplace categories and listings. \\
+Scan a pack or record a delivery & \seechapter{ch:scan} covers product
+records, delivery lists and dispensing. \\
+Move or monitor stock & \seechapter{ch:transfer} covers transfers.
+\seechapter{ch:monitor} covers near-expiry stock and temperature records. \\
+Manage people or records & \seechapter{ch:team} covers facility access.
+\seechapter{ch:admin} covers the platform Admin panel. \\
+\bottomrule
+\end{longtable}
+
+\section{Account types and permissions}
+
+\begin{itemize}
+  \item \ui{Doctor} is the clinical workspace for prescriptions, orders
+  and supply monitoring. Registration uses a professional licence or folio
+  number.
+  \item \ui{Pharmacist} is the clinical pharmacy workspace for
+  prescriptions, medicines and monitoring. Registration uses a
+  professional registration number.
+  \item \ui{Pharmacy Store} is the pharmacy operations workspace for
+  inventory, scans, redistribution and near-expiry stock. Registration uses
+  a premises licence number. Eligible sellers use this workspace to list
+  batches on Marketplace.
+  \item \ui{Facility administrator} manages their facility team as
+  granted. A member's role and other facility permissions determine which
+  stock and clinical actions they can take.
+  \item \ui{Platform administrator} uses \ui{Administrator access}. Admin
+  permissions cover functions such as licence review, maintaining the
+  drug catalogue and viewing audits. Selling requires access to the
+  verified Pharmacy Store facility and its listing workflow.
+\end{itemize}
+
+The sidebar reflects your account type and available pages. A visible page
+can offer read-only access. For example, a Pharmacy Store user can see
+Inventory while stock intake requires the \ui{Manage inventory} permission
+for the active facility. Check which account and facility you are signed
+into before reporting a missing action.
+
+\section{Dashboard, profile and notifications}
+
+\begin{enumerate}
+  \item Open \ui{Dashboard} to review activity, operational totals and
+  shortcuts available in your workspace. Check the displayed reporting
+  period when interpreting figures. If a figure is unavailable, reload it
+  before using it in a report.
+  \item Use \ui{Export report} when available. Check the exported report
+  against the facility and period you intended to review.
+  \item Open the notification bell to read alerts. Open the underlying
+  order, batch or other record to check its current status.
+  \item Open \ui{Settings} from the workspace navigation or account menu
+  where shown. Use \ui{Profile} for editable contact details and
+  \ui{Preferences} for supported workspace and notification choices. Select
+  \ui{Save profile} or \ui{Save preferences} and check the result.
+  \item Use a security control when the screen marks it available. Sign
+  out from the account menu on a shared computer.
+\end{enumerate}
+
+\chapter{Register, verify and sign in}
+\label{ch:access}
+
+\section{Register a new facility}
+
+\begin{enumerate}
+  \item From the public site open registration, or select \ui{Create
+  account} on the sign-in screen.
+  \item Choose the registration path for a new facility and select the
+  applicable account type. Use \ui{Pharmacy Store} for the premises
+  registration workflow.
+  \item Enter the facility details requested on the form. Use the legal
+  facility name and the correct location and contact information.
+  \item Enter the primary administrator's details, work email and
+  password. Confirm that the administrator can open that mailbox.
+  \item Enter the requested licence or registration number exactly as
+  recorded. Review the facility, account and licence details, complete
+  the required acknowledgements, then select \ui{Submit Application}.
+  \item Complete email verification and follow the registration result
+  for any remaining facility and licence approval steps.
+\end{enumerate}
+
+\section{Join an existing facility}
+
+\begin{enumerate}
+  \item Select \ui{Join an existing facility}. Search for the facility
+  by name and check its location before selecting it.
+  \item Provide your personal work email, contact details, password and
+  requested professional credentials. Review the submission and submit.
+  \item Verify your email. Follow any pending membership instructions.
+  An authorised facility administrator can review your request under
+  \ui{Facility team}. Use the facility's invitation instructions if you
+  already received an invite.
+\end{enumerate}
+
+\section{Enter the six-digit email code}
+\label{sec:email}
+
+\begin{enumerate}
+  \item Check the inbox for the email address on the verification
+  screen. For registration of a facility, check the administrator's
+  mailbox. Check spam or junk if the message is missing.
+  \item Type or paste the six digits into the individual code boxes.
+  Include leading zeros. For example, enter all six digits of
+  \texttt{012345}. Select \ui{Verify email}.
+  \item A code expires after ten minutes or five incorrect attempts.
+  After the 60-second cooldown, use \ui{Resend code}. If prompted, enter
+  the registered account password. Use the newest code once it arrives,
+  because a successful resend replaces the previous code.
+  \item If a resend acknowledgement appears and no message arrives,
+  check the address and password. The acknowledgement is generic.
+  \item Successful verification uses up that code and returns you to
+  sign-in. If the result says facility and licence approval is pending,
+  wait for the applicable review before trying to enter the workspace.
+\end{enumerate}
+
+\section{Sign in and recover access}
+
+\begin{itemize}
+  \item Enter the registered email and password on the sign-in screen.
+  If the app opens the code screen, complete \seesection{sec:email} for
+  that address, then sign in again. Once the signup email is verified,
+  routine sign-ins use the existing email and password flow. Existing
+  accounts retain their sign-in eligibility.
+  \item \ui{Awaiting administrator review} means that a manual decision
+  is needed. If review is unsuccessful, read any reason provided. Use
+  the licence resubmission option when available, or ask your facility
+  administrator or platform support to identify the pending review.
+  \item For a forgotten password, choose \ui{Forgot password?}, submit
+  the registered email and follow the link sent to your inbox. Return to
+  sign-in with the new password.
+\end{itemize}
+
+\chapter{Buy medicine, pay and track an order}
+\label{ch:buy}
+
+\section{Find a listing and check out}
+
+\begin{enumerate}
+  \item Sign in to the facility workspace and open \ui{Marketplace}.
+  Search for a medicine. Use the available filters to narrow the results
+  and open the listing you intend to purchase.
+  \item Check the seller, medicine and strength, batch, expiry, available
+  quantity, selling unit, storage requirements and price. Multiply the
+  number of selling units by the per-unit price when checking the order.
+  \item Enter a whole quantity within the displayed availability. If
+  the listing requires a prescription, choose an eligible approved
+  record from the prescription picker. Verify that it covers the medicine
+  and requested amount. See \seechapter{ch:rx} if you need to find or
+  authorize a prescription.
+  \item Choose an available payment provider, such as Flutterwave or
+  Paystack, and continue to hosted payment. Review the invoice and total
+  and use a payment method offered on that checkout.
+  \item Return to the invoice or \ui{Orders} after payment and look for
+  a confirmed payment status. Keep the invoice reference for follow-up.
+\end{enumerate}
+
+\section{Pay an invoice as a patient or family member}
+
+\begin{enumerate}
+  \item Open the invoice link shared by your care team. If you have a
+  reference, use the invoice reference form on the public site to open it.
+  \item Confirm the reference, item and amount. Use the payment option
+  displayed on the verified invoice.
+  \item After paying, reopen that invoice or use \ui{Refresh payment
+  status}. If it is a private Marketplace invoice, return through the
+  buyer's signed-in workspace.
+\end{enumerate}
+
+\section{Handle interrupted checkout}
+\label{sec:payment}
+
+If checkout times out or a hosted link fails to load, reopen the saved
+invoice or retry the saved checkout attempt in the same browser when
+offered. Check the invoice before starting a fresh purchase. If you were
+debited or the page says \ui{Payment confirmation pending} or \ui{Payment
+received; manual review required}, retain the reference and check status
+again. Contact support with that reference if the issue persists. Make a
+fresh payment only after the earlier attempt is resolved.
+
+\section{Track orders and update fulfillment}
+
+\begin{enumerate}
+  \item Open \ui{Orders}, find the purchase and select \ui{Track order}.
+  Review the order reference, payment status, fulfillment stage, tracking
+  history and shipping details available to your account.
+  \item If a shipment has monitoring, open it from the order or go to
+  \ui{Shipment monitoring}. An order may have a confirmed payment
+  while its clinical release or fulfillment is still pending.
+  \item If your role manages fulfillment, reopen the current order,
+  choose an available stage, enter the required shipping or tracking
+  details and save. Confirm the change in tracking history. If somebody
+  updated the order first, reload and check the latest stage before
+  submitting again.
+\end{enumerate}
+
+\chapter{Work with prescriptions}
+\label{ch:rx}
+
+\section{Find and create records}
+
+\begin{enumerate}
+  \item Open \ui{Prescriptions} and use the \ui{Prescription register}.
+  Switch between the available views or filter by authorization status.
+  Open a record to see its details and current authorization.
+  \item If authorised to create prescriptions, select \ui{New
+  prescription}. Enter your facility's coded patient reference and the
+  requested diagnosis and staging information from the care record.
+  Keep names and direct patient contact details out of the patient
+  reference field.
+  \item Select the payment or insurer option requested by the form.
+  Choose the medicine by its name, strength and brand. Supply a whole
+  dispensing quantity and select the verified pharmacy.
+  \item Select \ui{Submit}. Check the saved record and its authorization
+  status. Return to Marketplace and choose it at checkout once the
+  purchase workflow recognises it as eligible.
+\end{enumerate}
+
+\section{Review prescription authorization}
+
+An authorised platform reviewer opens \ui{Admin} \then \ui{Prescription
+review}, filters the queue and selects \ui{Review}. Check the saved
+medicine, quantity, pharmacy, order and prior history as available.
+Choose an offered decision, provide the requested reason and confirm
+it. Reload the detail if a newer decision was recorded. Use the recorded
+authorization status when following up with the requesting team.
+
+\chapter{Manage medicines and stock}
+\label{ch:stock}
+
+A \emph{medicine} describes the product. A \emph{batch} describes a
+quantity of that product at a facility. A \emph{listing} offers eligible
+units from a batch to buyers. A delivery list records the individual packs
+received for the scanning workflow. Use each record for its own task.
+
+\section{Find or create a medicine}
+\label{sec:medicine}
+
+\begin{enumerate}
+  \item Open \ui{Medicine catalog} in the facility workspace or
+  \ui{Admin} \then \ui{Drug catalogue} \then \ui{Medicine catalogue}
+  in the Admin panel. Search for an existing match using the medicine
+  name, strength or identifier. Check the presentation and GTIN to
+  avoid creating a duplicate.
+  \item If you have the appropriate catalogue permission, select
+  \ui{Add medicine}. Complete the fields shown, such as generic name,
+  brand, manufacturer, strength, dosage form, product identifier and
+  approved storage wording. Preserve leading zeros in identifiers.
+  \item Review the entered data against the approved product information.
+  Save it, then reopen it from the catalogue to confirm the record.
+  \item To update a medicine, use \ui{Edit} on its record. Where the
+  Admin editor offers active status and prescription requirement fields,
+  review those fields before saving. If a field-level save error appears,
+  capture the exact message and the medicine reference for support.
+\end{enumerate}
+
+\section{Add several medicines}
+
+If \ui{Bulk add medicines} is available, open the editor and enter the
+requested fields for each row. Supply the GTIN-14, generic name, brand,
+manufacturer, strength, dosage form and approved storage wording as
+shown. Keep GTINs as text, check each row for duplicates and fix all
+reported errors. Review the full batch before submitting. If the batch
+is rejected, correct the identified rows and retry the batch.
+
+\section{Add and confirm a stock batch}
+\label{sec:intake}
+
+\begin{enumerate}
+  \item Sign in to the intended facility with \ui{Manage inventory}.
+  Open \ui{Inventory} and select \ui{Log New Stock}. This takes you
+  to the \ui{Add stock batch} form in \ui{Standard view}.
+  \item Choose the medicine from the dropdown. If it was recently added,
+  use \ui{Refresh medicines} and \ui{Load more medicines} when shown.
+  If the medicine is absent, check that the intended product is active
+  and available for intake in this facility. See \seesection{sec:medicine}.
+  \item Enter the batch number and expiration date from the stock record.
+  Select the \ui{Selling unit} and count the matching units. For example,
+  10 boxes are quantity \textbf{10} with unit \ui{Box}. Use the same
+  unit when pricing and listing this batch.
+  \item Select \ui{Add batch}. Check the batch number, quantity, expiry
+  and unit in Inventory after the save. Use \ui{Export CSV} when you need
+  a stock report from the page.
+  \item If you are authorised to correct a batch, open its edit action
+  and review the current values. Save the permitted corrections and
+  confirm the displayed values before using the batch on Marketplace.
+\end{enumerate}
+
+If the intake form says you lack permission to add stock, ask your
+facility administrator to check both membership and the \ui{Manage
+inventory} grant. If an active medicine remains missing after a refresh,
+report its name, strength and GTIN or catalogue reference along with the
+facility name. Select the catalogue record once it is available.
+
+\chapter{Sell stock on Marketplace}
+\label{ch:sell}
+
+\section{Set up marketplace categories}
+\label{sec:categories}
+
+Categories are selected when creating a listing. A catalogue
+administrator with the appropriate permission maintains the available
+categories.
+
+\begin{enumerate}
+  \item Open \ui{Admin} \then \ui{Drug catalogue} \then \ui{Marketplace
+  categories}.
+  \item Use the \ui{Add category} form. Enter the category name, set its
+  display order, set status to \ui{Active} and save.
+  \item To update a category, select \ui{Edit}, make your changes and
+  select \ui{Save changes}. Existing listings retain their saved
+  category when it is made inactive.
+  \item In the seller workspace, reopen the listing form or select
+  \ui{Retry options} to reload the category picker.
+\end{enumerate}
+
+\section{Create a listing}
+\label{sec:listing}
+
+Use the verified \ui{Pharmacy Store} workspace with authorised selling
+access for the facility that holds the stock. Complete stock intake
+before listing a batch.
+
+\begin{enumerate}
+  \item Open \ui{Inventory} \then \ui{Create listing}. Choose the
+  intended medicine and batch from the facility's eligible stock.
+  Check batch number, expiry and quantity available.
+  \item Choose a \ui{Category}. If there are no options, retry loading
+  them. If the picker is still empty, ask an authorised catalogue
+  administrator to check active categories. See \seesection{sec:categories}.
+  \item Check the inherited \ui{Inventory selling unit}. Enter
+  \ui{Price per unit} in naira and the whole \ui{Quantity to list}.
+  For a batch of ten boxes at NGN~20,000 per box, enter price
+  \textbf{20000} and the number of boxes offered, up to ten.
+  \item Check the approved storage requirements for the medicine.
+  If the listing cannot use the available storage wording, ask the
+  catalogue administrator to check the medicine's approved wording.
+  \item Review the prescription requirement and add the requested
+  listing details. Upload at least one clear product photograph. Check
+  that the photographs correspond to the product and batch offered.
+  \item Select \ui{Submit listing}. Check the saved record in
+  \ui{My listings}. Published listings appear for buyers. A listing
+  marked \ui{Awaiting review} is pending. Follow up on a suspended
+  listing with your facility or platform administrator.
+\end{enumerate}
+
+\section{Edit a listing or its prescription requirement}
+
+\begin{enumerate}
+  \item Open \ui{Inventory} \then \ui{My listings}. Find the row by
+  medicine and batch. If the system offers \ui{Edit listing}, open it.
+  \item Review the batch and existing listing details. Change fields
+  offered by the editor, such as category, pricing, photos and available
+  quantity. In an edit, stock reserved for existing orders is already
+  excluded from the quantity available to new buyers.
+  \item If \ui{Prescription required} is locked by the catalogue,
+  an authorised catalogue administrator should review the medicine in
+  \ui{Admin} \then \ui{Drug catalogue} \then \ui{Edit medicine}.
+  Any catalogue change must reflect the approved requirement. Reload
+  the listing after the catalogue is updated and check the displayed rule.
+  \item Select \ui{Save changes} and verify the updated row and status.
+  If the row says \ui{Editing unavailable}, check with your facility
+  administrator using the listing or batch reference.
+\end{enumerate}
+
+\chapter{Scan packs, record deliveries and dispense}
+\label{ch:scan}
+
+Open \ui{Scan Vial}. Choose \ui{Deliveries \& dispensing} for matching
+packs against your facility's delivery records. Choose \ui{Product
+records} for the product lookup and label evidence workflow.
+
+\section{Add a pharmacy delivery}
+
+\begin{enumerate}
+  \item Open \ui{Add a pharmacy delivery}. Enter the delivery reference
+  from your supplier or receiving record.
+  \item Add one entry per individual pack or vial. Enter the barcode
+  number, batch number, pack serial and expiry. Copy serials exactly,
+  including letter case, and preserve leading zeros.
+  \item For larger deliveries, choose \ui{Download blank template}.
+  Fill its columns, keep barcode and serial cells as text, and save
+  the completed sheet as CSV. Import the CSV to review the rows in the
+  form. The delivery form accepts CSV files up to 1 MiB.
+  \item Correct all issues before selecting \ui{Save delivery list}.
+  Open the saved delivery by reference under \ui{Saved deliveries}
+  and check its packs. If a save's outcome is unclear, refresh the
+  delivery list and look for the same reference before retrying.
+\end{enumerate}
+
+\section{Preview and confirm dispensing}
+
+\begin{enumerate}
+  \item Scan or paste the complete GS1 barcode into the pack field.
+  Preserve the original characters. You can also upload a barcode
+  photograph in JPEG or PNG up to 10 MB, or use the available camera
+  controls. Review the decoded result.
+  \item Preview the match and read the identified product, lot, serial,
+  expiry and any reasons the pack may be blocked. The preview is a
+  preliminary assessment.
+  \item When ready and authorised, select \ui{Confirm dispensing}.
+  Read the recorded decision and proceed with the handoff only when
+  that confirmation permits it. A replay of a saved confirmation
+  must never result in a second physical handoff.
+  \item If the app cannot confirm the outcome, keep the saved operation
+  in the same browser. Use \ui{Retry saved operation} where offered
+  or ask the pharmacist to reconcile it. Hold the physical handoff
+  while the result is unresolved.
+  \item Start a new assessment for the next pack once the earlier
+  operation is resolved.
+\end{enumerate}
+
+The pack match checks your facility's delivery records. A duplicate
+serial is a reason to investigate. The app reports physical authenticity
+as unverified. Record stock changes through the separate inventory
+workflow, since dispensing confirmation does not decrement inventory.
+
+\section{Look up a product record}
+
+Under \ui{Product records}, enter the available identifier or upload
+a readable barcode photo. Review the product match, the source of any
+registration evidence, and any warnings. Check the result against the
+pack and the paperwork. Enter a NAFDAC number only from its own evidence
+when the screen requests it. Use \ui{Inventory} for the separate stock
+intake procedure in \seesection{sec:intake}.
+
+\chapter{Redistribute stock and use graph views}
+\label{ch:transfer}
+
+\section{Request and track a transfer}
+
+\begin{enumerate}
+  \item Open \ui{Redistribution} and select \ui{New transfer request}.
+  Choose a named stock batch with available units and the intended
+  recipient facility. Enter the quantity in the batch's unit.
+  \item Review the source, recipient, batch and quantity. Submit once
+  and find the saved request in \ui{Pending approval}.
+  \item If authorised to act on the request, open it and select an
+  available decision such as \ui{Approve} or \ui{Reject}.
+  \item Use \ui{Confirm dispatch} when the stock has physically left
+  the donor facility. Use \ui{Confirm receipt} when the stock has
+  physically arrived. Track progress under \ui{Approved},
+  \ui{In transit} or \ui{Completed transfers}.
+\end{enumerate}
+
+\section{Use the graph editor}
+\label{sec:graph}
+
+Graph views are available for supported tasks, including stock intake
+and transfer requests. In Inventory choose \ui{Graph view}. In
+Redistribution switch from the list to the graph.
+
+\begin{enumerate}
+  \item Add nodes from the toolbar or right-click the canvas to open
+  the node menu. Click a node to inspect it. Use \ui{Node properties}
+  to change the values or selections offered for that node.
+  \item Drag from a node's output to a compatible input. When you pull
+  a wire into open space, look for the faint next-node suggestion.
+  Use the contextual choices to add a compatible node. The toolbar
+  and port controls are available if you prefer selecting to dragging.
+  \item For a transfer, connect \ui{Batch} to \ui{Recipient}, then
+  connect the recipient output to \ui{Transfer quantity}. Connect a
+  \ui{Number} or math output to the quantity node's \ui{Amount}
+  input. Connect \ui{Transfer quantity} to the final request node's
+  transfer input. Use an optional condition only when you intend it
+  to control the request.
+  \item Choose the actual batch, recipient and quantity in the
+  corresponding node properties. Select \ui{Review transfer
+  request}. Check the completed request, then confirm it in the
+  review dialog. A connection on the canvas alone never submits it.
+  \item In the stock intake graph, build the record using the offered
+  inputs. Check the same medicine, batch, expiry, unit and quantity
+  required in the standard process. Review and confirm before saving.
+  Verify that the batch is present in Inventory.
+\end{enumerate}
+
+\chapter{Monitor stock, the cold chain and shipments}
+\label{ch:monitor}
+
+\section{Near-expiry stock}
+
+Open \ui{Near expiry} and review the displayed batch, facility, expiry
+date and quantity. Check the live batch before planning a transfer.
+If the stock is eligible and your role permits it, use
+\ui{Redistribution} and follow \seechapter{ch:transfer}.
+
+\section{Facility cold chain}
+
+\begin{enumerate}
+  \item Open \ui{Cold chain}. Review storage units and the time of the
+  latest recorded reading for the relevant unit.
+  \item Use the storage unit, event status and date filters to locate
+  the event you need. Compare recorded readings and event history with
+  the configured range and your facility's handling procedure.
+  \item If the record is unavailable or stale, check the device or
+  facility reporting channel. Treat that interval as unconfirmed
+  until the underlying record has been checked.
+\end{enumerate}
+
+\section{Shipment monitoring}
+
+\begin{enumerate}
+  \item Open \ui{Shipment monitoring} or follow the monitoring link
+  offered from the relevant order. Find the shipment by its reference.
+  \item Review the latest recorded temperature, timestamps,
+  excursions and temperature history. Use the shipment and order
+  references together when reporting a discrepancy.
+  \item If the screen says \ui{Monitoring not configured}, follow
+  up with the shipment owner for the available monitoring evidence.
+  Use the order record to check payment and fulfillment separately.
+\end{enumerate}
+
+\section{Network map and facility records}
+
+If your account grants access, open \ui{Network map}. Review the
+recorded links and facility cards to understand the network. Confirm the
+facility and current availability through the relevant inventory or
+transfer workflow before acting. Platform staff can look up facility
+records in the Admin panel.
+
+\chapter{Manage a facility team}
+\label{ch:team}
+
+\section{Invite members}
+
+\begin{enumerate}
+  \item Sign in as an authorised facility administrator and open
+  \ui{Facility team}. Review the existing directory first.
+  \item Select \ui{Invite a member}. Enter the person's details and
+  work email and choose the appropriate role and account type where
+  requested. Check the destination email before sending.
+  \item Check the member's status in the directory. The recipient
+  should follow the invite and complete the applicable account and
+  verification steps.
+\end{enumerate}
+
+\section{Review requests and update membership}
+
+\begin{enumerate}
+  \item In \ui{Facility team}, open a join request and verify the
+  requester, facility and any saved registry or review result shown.
+  \item Choose \ui{Approve membership} or the rejection action.
+  Provide the requested reason when applicable and confirm.
+  \item Find the member in the team directory. Use role, status and
+  account type filters as needed. Open the member's details and use
+  available management actions to change their access. Confirm the
+  saved role or status in the directory.
+\end{enumerate}
+
+A team membership decision controls entry to that facility. The
+member's email, professional licence review and role permissions
+also affect their access. Ask the member to sign in again once their
+permissions or membership have changed.
+
+\chapter{Use the platform Admin panel}
+\label{ch:admin}
+
+\section{Open an admin session}
+
+On the sign-in screen select \ui{Administrator access}. Use your
+platform admin credentials. Use \ui{Overview} to see the visible
+metrics and quick actions. The sidebar groups the tools by responsibility.
+The permissions on the admin account determine which tables, details
+and actions are available.
+
+\section{Review licence applications}
+
+\begin{enumerate}
+  \item Open \ui{Licence review} and locate the application.
+  Select \ui{Review application}.
+  \item Check the applicant, facility, submitted licence and saved
+  registry result. Review existing notes and any earlier decision.
+  \item Choose the appropriate decision offered by the form. Enter
+  a reason when rejecting and add a review note where applicable.
+  Confirm, then check the resulting status in the queue.
+\end{enumerate}
+
+\section{Manage people, roles and facilities}
+
+\begin{itemize}
+  \item \ui{Users \& account types} displays user records. Search
+  by the person's name or email, filter by account type or role, and
+  open the intended record before making an authorised change.
+  \item \ui{Roles \& permissions} lists the configured roles.
+  Select an existing role or \ui{Create role} if authorised.
+  Review the access associated with the role before saving it.
+  \item \ui{Facilities} shows facility profiles and statuses.
+  Confirm the correct facility before using a management action.
+  Reopen the record to verify the change.
+\end{itemize}
+
+\section{Maintain catalogues and review operational records}
+
+\begin{itemize}
+  \item \ui{Drug catalogue} contains medicine management and
+  marketplace category configuration. See \seesection{sec:medicine}
+  and \seesection{sec:categories}. The medicine editor and category
+  form require their own permissions.
+  \item \ui{Inventory}, \ui{Near-expiry stock}, \ui{Marketplace},
+  \ui{Redistribution} and \ui{GS1 scan records} show operational
+  records. Use the filters and available detail view to confirm the
+  facility and reference before taking action.
+  \item \ui{Orders} shows order and fulfillment records. \ui{Invoices
+  \& payments} shows invoice and payment records. Match by reference
+  when investigating a checkout and verify each status separately.
+  \item \ui{Prescription review} is the authorization queue described
+  in \seechapter{ch:rx}. \ui{Shipment monitoring}, \ui{Storage units},
+  \ui{Cold chain events} and \ui{Network directory} surface records
+  within the available monitoring and network scope.
+\end{itemize}
+
+\section{Review audit activity and integrations}
+
+Open \ui{Audit} to locate recorded activity. Use the displayed actor,
+time, action and affected record to investigate. Export the audit
+view if the account offers that action. In \ui{Integrations}, review
+connection status. Use configuration, connection tests or manual sync
+only where the relevant action is available to your role. Check
+\ui{Research inquiries} for submitted partnership requests.
+
+\chapter{Send a research inquiry}
+
+\begin{enumerate}
+  \item Open the public \ui{Research} page and go to the partnership
+  inquiry form.
+  \item Enter the organisation, your full name, contact email and a
+  concise project scope. Leave participant names and patient records
+  out of the form.
+  \item Select \ui{Send inquiry} and check the submission message.
+  Use the same contact email for follow-up.
+\end{enumerate}
+
+\chapter{Troubleshooting and support}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash\bfseries}p{.28\linewidth}
+                       >{\raggedright\arraybackslash}p{.66\linewidth}@{}}
+\toprule
+What you see & What to check \\
+\midrule
+\endhead
+No email code & Check the displayed address and junk folder. Wait for
+the resend cooldown and verify you are using the registered password.
+See \seesection{sec:email}. \\
+\addlinespace
+Email verified, workspace blocked & Check which facility, licence or
+membership decision is pending. Contact the team responsible for that
+review. \\
+\addlinespace
+Missing access to stock intake & Confirm the intended facility and
+ask its administrator to check the \ui{Manage inventory} grant. \\
+\addlinespace
+Medicine found in the catalogue but absent in Inventory & Refresh the
+picker, load more results if offered, and check that the medicine is
+active and available for intake in the facility. Ask the catalogue
+administrator to check the specific medicine record. \\
+\addlinespace
+Log New Stock opens no dialog & Check the \ui{Add stock batch} form
+in Inventory's \ui{Standard view}. The button moves to that form. \\
+\addlinespace
+No category options & Select \ui{Retry options}. Ask an authorised
+administrator to check active Marketplace categories if the list stays
+empty. See \seesection{sec:categories}. \\
+\addlinespace
+Prescription option is locked & Check the medicine's catalogue
+requirement with the catalogue administrator.
+See \seechapter{ch:sell}. \\
+\addlinespace
+Save says a property should not exist & Note the exact save error,
+screen and record reference. Reopen the record to see what was saved
+and report the form error to support if it persists. \\
+\addlinespace
+Payment debited or still in review & Refresh the same invoice and
+retain its reference. Resolve the original payment before paying
+again. See \seesection{sec:payment}. \\
+\addlinespace
+No eligible prescription at checkout & Check the prescription status,
+the selected medicine and available quantity. Ask the care team to
+review the prescription's eligibility. \\
+\addlinespace
+Dispensing outcome uncertain & Use \ui{Retry saved operation} when
+offered. Keep the browser's saved operation until it is reconciled and
+hold the physical handoff meanwhile. \\
+\addlinespace
+Temperature or order data unavailable & Check the displayed error and
+the reference. Refresh the record when offered, then escalate to the
+owner of the shipment or service if the error persists. \\
+\bottomrule
+\end{longtable}
+
+When contacting support, include the workspace, facility, task, time
+and exact on-screen message. Add a relevant invoice, order, delivery or
+batch reference if available. Redact patient details from screenshots
+and keep passwords and email verification codes private.
+
+\end{document}
