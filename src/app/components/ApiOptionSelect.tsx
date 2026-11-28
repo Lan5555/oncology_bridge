@@ -20,6 +20,7 @@ export default function ApiOptionSelect({
   emptyLabel = "Select an option",
   unavailableLabel = "No options available",
   reloadLabel = "Retry options",
+  retainedOption,
   helpText,
   emptyMessage = "No choices were returned for this field.",
   className = "mb-3 block text-xs font-semibold text-g600",
@@ -36,6 +37,7 @@ export default function ApiOptionSelect({
   emptyLabel?: string;
   unavailableLabel?: string;
   reloadLabel?: string;
+  retainedOption?: FormOption;
   helpText?: string;
   emptyMessage?: string;
   className?: string;
@@ -46,6 +48,11 @@ export default function ApiOptionSelect({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const retainedValue = retainedOption?.value;
+  const visibleOptions =
+    retainedOption && !options.some((option) => option.value === retainedValue)
+      ? [retainedOption, ...options]
+      : options;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry reloads the same API option group.
   useEffect(() => {
     let current = true;
@@ -79,10 +86,11 @@ export default function ApiOptionSelect({
       !loading &&
       (!error || !required) &&
       value &&
+      value !== retainedValue &&
       !options.some((option) => option.value === value)
     )
       onChange("");
-  }, [loading, error, value, options, onChange, required]);
+  }, [loading, error, value, options, onChange, required, retainedValue]);
   return (
     <div className={className}>
       <label htmlFor={id}>{label}</label>
@@ -92,7 +100,9 @@ export default function ApiOptionSelect({
         required={required}
         disabled={disabled || (!required && (loading || !options.length))}
         className={inputClassName}
-        value={options.some((option) => option.value === value) ? value : ""}
+        value={
+          visibleOptions.some((option) => option.value === value) ? value : ""
+        }
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={`${id}-help`}
         aria-busy={loading}
@@ -104,7 +114,7 @@ export default function ApiOptionSelect({
               ? unavailableLabel
               : emptyLabel}
         </option>
-        {options.map((option) => (
+        {visibleOptions.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>

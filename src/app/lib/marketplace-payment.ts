@@ -13,6 +13,7 @@ export interface CheckoutBody {
   quantity: number;
   prescriptionId?: string;
   paymentProvider: PaymentProvider;
+  expectedUnitPriceKobo?: number;
 }
 export interface CheckoutAttempt {
   key: string;
@@ -92,6 +93,8 @@ export function checkoutErrorMessage(
     return "This checkout attempt has different saved details. Contact support before paying again.";
   if (code === "STOCK_UNAVAILABLE")
     return "Stock is no longer available for this checkout. Refresh availability before starting again.";
+  if (code === "LISTING_PRICE_CHANGED")
+    return "The seller changed the price. Reopen the listing to review the new price before paying.";
   if (status === 422) {
     if (
       (code === "PRESCRIPTION_REQUIRED" ||

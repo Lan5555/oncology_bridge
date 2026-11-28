@@ -11,6 +11,7 @@ import InventoryEditDialog, {
   type EditableInventoryBatch,
 } from "@/app/components/InventoryEditDialog";
 import RecordGraph from "@/app/components/RecordGraph";
+import SellerListings from "@/app/components/SellerListings";
 import StockListingDialog from "@/app/components/StockListingDialog";
 import {
   addStockError,
@@ -29,6 +30,7 @@ import {
   type IntakeMedicine,
   readIntakeMedicines,
 } from "@/app/services/inventory-service/inventory-service";
+import type { SellerListing } from "@/app/services/marketplace-service/marketplace-service";
 import { unwrapArray } from "@/app/services/response-utils";
 import type { ModalId, PageId } from "../../lib/types";
 
@@ -61,6 +63,11 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
     Record<string, EditableInventoryBatch>
   >({});
   const [listingOpen, setListingOpen] = useState(false);
+  const [sellerListingsOpen, setSellerListingsOpen] = useState(false);
+  const [listingRevision, setListingRevision] = useState(0);
+  const [editingListing, setEditingListing] = useState<SellerListing | null>(
+    null,
+  );
   const canListStock =
     userData.user?.account_type === "PHARMACY_STORE" &&
     userData.user?.verification_status === "VERIFIED";
@@ -391,22 +398,41 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setListingOpen(true)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-p px-5 py-3 text-sm font-semibold text-white transition hover:bg-pd"
-          >
-            Create listing <ArrowRight className="size-4" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={sellerListingsOpen}
+              onClick={() => setSellerListingsOpen((current) => !current)}
+              className="rounded-xl border border-g200 bg-w px-5 py-3 text-sm font-semibold text-g800"
+            >
+              My listings
+            </button>
+            <button
+              type="button"
+              onClick={() => setListingOpen(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-p px-5 py-3 text-sm font-semibold text-white transition hover:bg-pd"
+            >
+              Create listing <ArrowRight className="size-4" />
+            </button>
+          </div>
         </section>
       )}
-      {listingOpen && canListStock && (
+      {canListStock && sellerListingsOpen && (
+        <SellerListings revision={listingRevision} onEdit={setEditingListing} />
+      )}
+      {(listingOpen || editingListing) && canListStock && (
         <StockListingDialog
-          onClose={() => setListingOpen(false)}
+          key={editingListing?.id ?? "new-listing"}
+          listing={editingListing ?? undefined}
+          onClose={() => {
+            setListingOpen(false);
+            setEditingListing(null);
+          }}
           onSubmitted={(message) => {
             setListingOpen(false);
+            setEditingListing(null);
+            setListingRevision((current) => current + 1);
             setIntakeStatus(message);
-            toast.success(message);
             void loadInventory();
           }}
         />

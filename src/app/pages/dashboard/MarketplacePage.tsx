@@ -257,6 +257,7 @@ export default function MarketplacePage({
         quantity: count,
         ...(prescription.trim() ? { prescriptionId: prescription.trim() } : {}),
         paymentProvider,
+        expectedUnitPriceKobo: Math.round(selected.unitPriceNaira * 100),
       },
     });
   };
@@ -288,8 +289,16 @@ export default function MarketplacePage({
         current.body.prescriptionId ?? "",
         current.key,
         current.body.paymentProvider,
+        current.body.expectedUnitPriceKobo,
       );
       if (!response.success) {
+        if (response.code === "LISTING_PRICE_CHANGED") {
+          sessionStorage.removeItem(CHECKOUT_ATTEMPT_STORAGE);
+          setAttempt(null);
+          setSelected(null);
+          setRefresh((value) => value + 1);
+          throw new Error(checkoutErrorMessage(response.status, response.code));
+        }
         setLoginRequired(response.status === 401);
         if (response.code === "STOCK_UNAVAILABLE")
           setRefresh((value) => value + 1);

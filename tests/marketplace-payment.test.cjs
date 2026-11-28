@@ -117,6 +117,22 @@ test("marketplace checkout and invoice reads never use the administrator session
   assert.ok(requests.every((request) => !request.headers.Authorization));
 });
 
+test("seller listing reads and edits use the facility session and send multipart edits intact", async () => {
+  const { load, requests } = setup();
+  const { MARKETPLACE_SERVICE } = load("src/app/services/marketplace-service/marketplace-service.ts");
+  const payload = new FormData();
+  payload.set("description", "Updated details");
+  payload.set("photoOrder", '["existing-photo"]');
+  await MARKETPLACE_SERVICE.sellerListings(2);
+  await MARKETPLACE_SERVICE.updateListing("listing", payload);
+  assert.equal(requests[0].url, "https://backend.test/api/marketplace/listings/mine?page=2&limit=12");
+  assert.equal(requests[1].url, "https://backend.test/api/marketplace/listings/listing");
+  assert.equal(requests[1].method, "PATCH");
+  assert.equal(requests[1].body, payload);
+  assert.equal(requests[1].headers["Content-Type"], undefined);
+  assert.ok(requests.every((entry) => entry.headers.Authorization === "Bearer buyer-token"));
+});
+
 test("buyer invoice uses the path reference and accepts a direct response; legacy lookup stays public", async () => {
   const { load, requests } = setup();
   const service = load(

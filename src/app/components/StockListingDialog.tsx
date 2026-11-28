@@ -27,20 +27,27 @@ import {
 import { MEDICINE_CATALOGUE_CHANGED } from "@/app/lib/medicine-availability";
 import { notifyResult } from "@/app/lib/notifications";
 import { INVENTORY_SERVICE } from "@/app/services/inventory-service/inventory-service";
-import { MARKETPLACE_SERVICE } from "@/app/services/marketplace-service/marketplace-service";
+import {
+  MARKETPLACE_SERVICE,
+  type SellerListing,
+} from "@/app/services/marketplace-service/marketplace-service";
 import ApiOptionSelect from "./ApiOptionSelect";
 import styles from "./StockListingDialog.module.css";
 
+type ProductPhoto = File | SellerListing["images"][number];
+
 export default function StockListingDialog({
+  listing,
   onClose,
   onSubmitted,
 }: {
+  listing?: SellerListing;
   onClose: () => void;
   onSubmitted: (message: string) => void;
 }) {
   const uploadDialog = useRef<HTMLDialogElement>(null);
   const submitLock = useRef(false);
-  const [files, setFiles] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<ProductPhoto[]>(listing?.images ?? []);
   const [previews, setPreviews] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -51,10 +58,24 @@ export default function StockListingDialog({
   const [loadingStock, setLoadingStock] = useState(true);
   const [stockPage, setStockPage] = useState(0);
   const [hasMoreStock, setHasMoreStock] = useState(false);
-  const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("");
-  const [listingQuantity, setListingQuantity] = useState("");
-  const selectedStock = stock.find((item) => item.id === stockId);
+  const [price, setPrice] = useState(
+    listing ? String(listing.unitPriceNaira) : "",
+  );
+  const [category, setCategory] = useState(listing?.category ?? "");
+  const [listingQuantity, setListingQuantity] = useState(
+    listing ? String(listing.availableQuantity) : "",
+  );
+  const selectedStock: ListingStock | undefined = listing
+    ? {
+        id: listing.inventoryItemId,
+        name: listing.name,
+        batch: listing.batchNumber,
+        quantity: listing.maxAvailableQuantity,
+        expiry: listing.expiresOn,
+        unit: listing.unit,
+        storage: listing.storage,
+      }
+    : stock.find((item) => item.id === stockId);
   const unit = selectedStock?.unit ?? "";
   const loadStock = useCallback(async (page: number) => {
     setLoadingStock(true);
@@ -107,21 +128,28 @@ export default function StockListingDialog({
     };
   }, []);
   useEffect(() => {
+    if (listing) return;
     void loadStock(1);
     const refresh = () => void loadStock(1);
     window.addEventListener(MEDICINE_CATALOGUE_CHANGED, refresh);
     return () =>
       window.removeEventListener(MEDICINE_CATALOGUE_CHANGED, refresh);
-  }, [loadStock]);
+  }, [listing, loadStock]);
   useEffect(() => {
-    const urls = files.map((file) => URL.createObjectURL(file));
+    const temporary: string[] = [];
+    const urls = photos.map((photo) => {
+      if ("url" in photo) return photo.url;
+      const url = URL.createObjectURL(photo);
+      temporary.push(url);
+      return url;
+    });
     setPreviews(urls);
     return () => {
-      urls.forEach((url) => {
+      temporary.forEach((url) => {
         URL.revokeObjectURL(url);
       });
     };
-  }, [files]);
+  }, [photos]);
 
   const publish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -142,52 +170,78 @@ export default function StockListingDialog({
       );
       return;
     }
-    if (!files.length) {
+    if (!photos.length) {
       toast.error("Add at least one product photograph.");
       setUploadError("Add at least one product photograph.");
       return;
     }
     const form = event.currentTarget;
     const data = new FormData(form);
-    data.set("unit", selectedStock.unit);
-    data.set("storage", selectedStock.storage);
     const count = Number(data.get("availableQuantity"));
+    const quantityChanged = !listing || count !== listing.availableQuantity;
     if (
-      !Number.isInteger(count) ||
-      count < 1 ||
-      count > selectedStock.quantity
+      quantityChanged &&
+      (!Number.isInteger(count) || count < 1 || count > selectedStock.quantity)
     ) {
       setUploadError("Choose a quantity within this batch's available stock.");
       return;
     }
     data.delete("photos");
-    files.forEach((file) => {
-      data.append("images", file);
+    let nextUpload = 0;
+    const photoOrder = photos.map((photo) => {
+      if ("id" in photo) return photo.id;
+      data.append("images", photo);
+      return `new:${nextUpload++}`;
     });
+    if (listing) {
+      data.delete("inventoryItemId");
+      data.delete("unit");
+      data.delete("storage");
+      data.set("revision", listing.revision);
+      data.set("photoOrder", JSON.stringify(photoOrder));
+      if (!quantityChanged) data.delete("availableQuantity");
+    } else {
+      data.set("unit", selectedStock.unit);
+      data.set("storage", selectedStock.storage);
+    }
+    if (quantityChanged) data.set("availableQuantity", String(count));
     data.set(
       "prescriptionRequired",
-      String(data.get("prescriptionRequired") === "on"),
+      String(
+        listing?.clinicalPrescriptionRequired ||
+          data.get("prescriptionRequired") === "on",
+      ),
     );
     submitLock.current = true;
     setSaving(true);
     setUploadError("");
-    const response = await MARKETPLACE_SERVICE.createListing(data);
+    const response = listing
+      ? await MARKETPLACE_SERVICE.updateListing(listing.id, data)
+      : await MARKETPLACE_SERVICE.createListing(data);
     notifyResult(
       response,
-      "Medicine listing submitted.",
-      "Medicine listing could not be submitted.",
+      listing ? "Listing updated." : "Medicine listing submitted.",
+      listing
+        ? "Listing changes could not be saved."
+        : "Medicine listing could not be submitted.",
     );
     submitLock.current = false;
     setSaving(false);
     if (!response.success) {
       setUploadError(
         response.message ||
-          "The listing could not be published. Your details have been kept.",
+          (listing
+            ? "The listing could not be updated. Your changes have been kept."
+            : "The listing could not be published. Your details have been kept."),
       );
       return;
     }
     form.reset();
-    setFiles([]);
+    setPhotos([]);
+    if (listing) {
+      onSubmitted("Listing updated.");
+      return;
+    }
     const status = response.data?.listing?.status;
     onSubmitted(
       status === "PENDING_REVIEW"
@@ -199,22 +253,28 @@ export default function StockListingDialog({
   };
 
   const addPhotos = (incoming: File[]) => {
-    const combined = [...files, ...incoming].filter(
-      (file, index, all) =>
-        all.findIndex(
+    const combined = [...photos];
+    for (const file of incoming) {
+      if (
+        combined.some(
           (other) =>
+            "size" in other &&
             other.name === file.name &&
             other.size === file.size &&
             other.lastModified === file.lastModified,
-        ) === index,
-    );
+        )
+      )
+        continue;
+      combined.push(file);
+    }
     if (
       combined.length > 5 ||
       combined.some(
         (file) =>
-          !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-          file.size > 5 * 1024 * 1024 ||
-          file.size === 0,
+          "size" in file &&
+          (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+            file.size > 5 * 1024 * 1024 ||
+            file.size === 0),
       )
     ) {
       setUploadError(
@@ -223,7 +283,7 @@ export default function StockListingDialog({
       return;
     }
     setUploadError("");
-    setFiles(combined);
+    setPhotos(combined);
   };
   const stockValue = Number(price) * Number(listingQuantity);
   const money = (value: number) =>
@@ -249,10 +309,16 @@ export default function StockListingDialog({
             <Package size={22} aria-hidden="true" />
           </div>
           <div className={styles.heading}>
-            <p className={styles.eyebrow}>Inventory / New listing</p>
-            <h2 id="stock-listing-title">Create marketplace listing</h2>
+            <p className={styles.eyebrow}>Inventory / Marketplace</p>
+            <h2 id="stock-listing-title">
+              {listing
+                ? "Edit marketplace listing"
+                : "Create marketplace listing"}
+            </h2>
             <p id="stock-listing-description">
-              Choose your stock and prepare it for buyers.
+              {listing
+                ? "Update what buyers see and how much stock is available for sale."
+                : "Choose your stock and prepare it for buyers."}
             </p>
           </div>
           <button
@@ -277,39 +343,49 @@ export default function StockListingDialog({
                 <div className={styles.sectionHeading}>
                   <span>01</span>
                   <div>
-                    <h3 id="listing-stock-heading">Select a stock batch</h3>
-                    <p>Link this listing to your facility’s inventory.</p>
+                    <h3 id="listing-stock-heading">
+                      {listing ? "Linked stock batch" : "Select a stock batch"}
+                    </h3>
+                    <p>
+                      {listing
+                        ? "This listing stays linked to the same inventory batch."
+                        : "Link this listing to your facility’s inventory."}
+                    </p>
                   </div>
                 </div>
-                <label className={styles.label} htmlFor="listing-stock">
-                  Inventory batch <span>Required</span>
-                </label>
-                <select
-                  id="listing-stock"
-                  name="inventoryItemId"
-                  required
-                  className={styles.input}
-                  value={stockId}
-                  disabled={loadingStock || !stock.length}
-                  onChange={(event) => {
-                    setStockId(event.target.value);
-                    setListingQuantity("");
-                    setUploadError("");
-                  }}
-                >
-                  <option value="" disabled>
-                    {loadingStock
-                      ? "Loading your inventory…"
-                      : stock.length
-                        ? "Choose a medicine and batch"
-                        : "No eligible batches available"}
-                  </option>
-                  {stock.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {item.batch} · {item.quantity} available
-                    </option>
-                  ))}
-                </select>
+                {!listing && (
+                  <>
+                    <label className={styles.label} htmlFor="listing-stock">
+                      Inventory batch <span>Required</span>
+                    </label>
+                    <select
+                      id="listing-stock"
+                      name="inventoryItemId"
+                      required
+                      className={styles.input}
+                      value={stockId}
+                      disabled={loadingStock || !stock.length}
+                      onChange={(event) => {
+                        setStockId(event.target.value);
+                        setListingQuantity("");
+                        setUploadError("");
+                      }}
+                    >
+                      <option value="" disabled>
+                        {loadingStock
+                          ? "Loading your inventory…"
+                          : stock.length
+                            ? "Choose a medicine and batch"
+                            : "No eligible batches available"}
+                      </option>
+                      {stock.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} · {item.batch} · {item.quantity} available
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
                 {selectedStock ? (
                   <div className={styles.stockDetails}>
                     <div>
@@ -349,28 +425,30 @@ export default function StockListingDialog({
                     {stockError}
                   </p>
                 )}
-                <div className={styles.stockActions}>
-                  <button
-                    type="button"
-                    disabled={loadingStock}
-                    onClick={() => void loadStock(1)}
-                  >
-                    <RefreshCw
-                      size={13}
-                      className={loadingStock ? styles.spin : undefined}
-                    />
-                    {loadingStock ? "Loading stock…" : "Refresh stock"}
-                  </button>
-                  {hasMoreStock && (
+                {!listing && (
+                  <div className={styles.stockActions}>
                     <button
                       type="button"
                       disabled={loadingStock}
-                      onClick={() => void loadStock(stockPage + 1)}
+                      onClick={() => void loadStock(1)}
                     >
-                      Load more batches <ArrowRight size={13} />
+                      <RefreshCw
+                        size={13}
+                        className={loadingStock ? styles.spin : undefined}
+                      />
+                      {loadingStock ? "Loading stock…" : "Refresh stock"}
                     </button>
-                  )}
-                </div>
+                    {hasMoreStock && (
+                      <button
+                        type="button"
+                        disabled={loadingStock}
+                        onClick={() => void loadStock(stockPage + 1)}
+                      >
+                        Load more batches <ArrowRight size={13} />
+                      </button>
+                    )}
+                  </div>
+                )}
               </section>
 
               <section
@@ -395,8 +473,20 @@ export default function StockListingDialog({
                     onChange={setCategory}
                     emptyLabel="Choose a category"
                     unavailableLabel="No categories available"
-                    emptyMessage="No marketplace categories are set up yet. Ask your marketplace administrator to add a category, then reload this list."
+                    emptyMessage={
+                      listing
+                        ? "There are no active categories to switch to. You can keep the current category."
+                        : "No marketplace categories are set up yet. Ask your marketplace administrator to add a category, then reload this list."
+                    }
                     reloadLabel="Reload categories"
+                    retainedOption={
+                      listing
+                        ? {
+                            value: listing.category,
+                            label: `${listing.category} (current category)`,
+                          }
+                        : undefined
+                    }
                     className={styles.label}
                     inputClassName={styles.input}
                   />
@@ -426,12 +516,14 @@ export default function StockListingDialog({
                     />
                   </label>
                   <label className={styles.label}>
-                    Quantity to list
+                    {listing
+                      ? "Quantity available to new buyers"
+                      : "Quantity to list"}
                     <input
                       className={styles.input}
                       name="availableQuantity"
                       type="number"
-                      min="1"
+                      min={listing?.availableQuantity === 0 ? 0 : 1}
                       step="1"
                       required
                       max={selectedStock?.quantity}
@@ -456,7 +548,7 @@ export default function StockListingDialog({
                 </p>
                 <p id="listing-quantity-help" className={styles.hint}>
                   {selectedStock
-                    ? `You can list up to ${selectedStock.quantity} ${unit ? `${unit}(s)` : "units"} from this batch. Price and quantity must use this same unit.`
+                    ? `You can list up to ${selectedStock.quantity} ${unit ? `${unit}(s)` : "units"} from this batch.${listing ? " Stock reserved for existing orders is already excluded." : " Price and quantity must use this same unit."}`
                     : "Select a batch to see how much stock is available."}
                 </p>
                 <label className={styles.label}>
@@ -491,6 +583,7 @@ export default function StockListingDialog({
                   <textarea
                     className={styles.input}
                     name="description"
+                    defaultValue={listing?.description}
                     required
                     rows={3}
                     maxLength={2000}
@@ -501,12 +594,17 @@ export default function StockListingDialog({
                   <input
                     type="checkbox"
                     name="prescriptionRequired"
-                    defaultChecked
+                    defaultChecked={listing?.prescriptionRequired ?? true}
+                    disabled={listing?.clinicalPrescriptionRequired}
                   />
                   <ShieldCheck size={18} aria-hidden="true" />
                   <span>
                     <strong>Prescription required</strong>
-                    <small>Buyers must provide an approved prescription.</small>
+                    <small>
+                      {listing?.clinicalPrescriptionRequired
+                        ? "The medicine catalogue requires a prescription for this medicine."
+                        : "Buyers must provide an approved prescription."}
+                    </small>
                   </span>
                 </label>
               </section>
@@ -522,7 +620,7 @@ export default function StockListingDialog({
               >
                 <div className={styles.photoHeading}>
                   <h3 id="listing-photos-heading">Product photographs</h3>
-                  <span>{files.length}/5</span>
+                  <span>{photos.length}/5</span>
                 </div>
                 <p className={styles.hint}>
                   Show the actual medicine and its packaging. The first photo is
@@ -531,14 +629,14 @@ export default function StockListingDialog({
                 <label className={styles.upload}>
                   <ImagePlus size={28} aria-hidden="true" />
                   <strong>
-                    {files.length >= 5
+                    {photos.length >= 5
                       ? "Photo limit reached"
-                      : files.length
+                      : photos.length
                         ? "Add more photographs"
                         : "Choose photographs"}
                   </strong>
                   <span>
-                    {files.length >= 5
+                    {photos.length >= 5
                       ? "Remove a photo to add another"
                       : "JPG, PNG or WebP · Up to 5 MB each"}
                   </span>
@@ -548,7 +646,7 @@ export default function StockListingDialog({
                     name="photos"
                     accept="image/jpeg,image/png,image/webp"
                     multiple
-                    disabled={files.length >= 5}
+                    disabled={photos.length >= 5}
                     onChange={(event) => {
                       addPhotos(Array.from(event.target.files ?? []));
                       event.target.value = "";
@@ -569,7 +667,7 @@ export default function StockListingDialog({
                           className={styles.removePhoto}
                           aria-label={`Remove photograph ${index + 1}`}
                           onClick={() =>
-                            setFiles((current) =>
+                            setPhotos((current) =>
                               current.filter((_, i) => i !== index),
                             )
                           }
@@ -583,7 +681,7 @@ export default function StockListingDialog({
                             type="button"
                             className={styles.makeCover}
                             onClick={() =>
-                              setFiles((current) => [
+                              setPhotos((current) => [
                                 current[index],
                                 ...current.filter((_, i) => i !== index),
                               ])
@@ -616,7 +714,9 @@ export default function StockListingDialog({
                     <dd>{Number(price) > 0 ? money(Number(price)) : "—"}</dd>
                   </div>
                   <div>
-                    <dt>Quantity to list</dt>
+                    <dt>
+                      {listing ? "Available to new buyers" : "Quantity to list"}
+                    </dt>
                     <dd>{listingQuantity || "—"}</dd>
                   </div>
                   <div className={styles.total}>
@@ -631,8 +731,9 @@ export default function StockListingDialog({
                   </div>
                 </dl>
                 <p className={styles.hint}>
-                  Your listing appears in Marketplace once published or
-                  approved.
+                  {listing
+                    ? "Changes apply to future purchases. Existing orders keep their original price and details."
+                    : "Your listing appears in Marketplace once published or approved."}
                 </p>
               </section>
             </aside>
@@ -671,7 +772,13 @@ export default function StockListingDialog({
                 ) : (
                   <ArrowRight size={16} />
                 )}
-                {saving ? "Submitting…" : "Submit listing"}
+                {saving
+                  ? listing
+                    ? "Saving…"
+                    : "Submitting…"
+                  : listing
+                    ? "Save changes"
+                    : "Submit listing"}
               </button>
             </div>
           </div>

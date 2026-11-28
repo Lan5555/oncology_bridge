@@ -30,6 +30,29 @@ export interface DrugListing {
   seller: { id: string; name: string; city: string; verified: boolean };
 }
 
+export type SellerListing = Pick<
+  DrugListing,
+  | "id"
+  | "inventoryItemId"
+  | "name"
+  | "category"
+  | "description"
+  | "unit"
+  | "unitPriceNaira"
+  | "availableQuantity"
+  | "batchNumber"
+  | "expiresOn"
+  | "storage"
+  | "prescriptionRequired"
+  | "images"
+> & {
+  maxAvailableQuantity: number;
+  clinicalPrescriptionRequired: boolean;
+  status: "PUBLISHED" | "PENDING_REVIEW" | "SUSPENDED";
+  canEdit: boolean;
+  revision: string;
+};
+
 class MarketplaceService extends CoreService {
   list(params: URLSearchParams) {
     return this.get(`/api/marketplace/listings?${params}`);
@@ -37,12 +60,26 @@ class MarketplaceService extends CoreService {
   createListing(payload: FormData) {
     return this.send("/api/marketplace/listings", payload);
   }
+  sellerListings(page = 1) {
+    const params = new URLSearchParams({ page: String(page), limit: "12" });
+    return this.get(`/api/marketplace/listings/mine?${params}`, {
+      facilityOnly: true,
+    });
+  }
+  updateListing(id: string, payload: FormData) {
+    return this.update(
+      `/api/marketplace/listings/${encodeURIComponent(id)}`,
+      payload,
+      { facilityOnly: true },
+    );
+  }
   checkout(
     listingId: string,
     quantity: number,
     prescriptionId: string,
     key: string,
     paymentProvider: PaymentProvider = DEFAULT_PAYMENT_PROVIDER,
+    expectedUnitPriceKobo?: number,
   ) {
     return this.send(
       "/api/marketplace/checkout",
@@ -51,6 +88,9 @@ class MarketplaceService extends CoreService {
         quantity,
         prescriptionId: prescriptionId || undefined,
         paymentProvider,
+        ...(expectedUnitPriceKobo === undefined
+          ? {}
+          : { expectedUnitPriceKobo }),
       },
       { facilityOnly: true, headers: { "Idempotency-Key": key } },
     );

@@ -202,6 +202,7 @@ test("checkout blocks duplicates, freezes uncertain input, and recovers the same
   const original = page.calls[0];
   assert.equal(original[1], 2);
   assert.equal(original[4], "FLUTTERWAVE");
+  assert.equal(original[5], 2000);
 
   const recovered = mount({
     storage: page.storage,
@@ -231,4 +232,21 @@ test("checkout blocks duplicates, freezes uncertain input, and recovers the same
   assert.equal(recovered.redirects.length, 1);
   assert.equal(recovered.redirects[0].saved.invoiceReference, "OB-test");
   assert.equal(recovered.redirects[0].saved.orderId, "order");
+});
+
+test("a rejected price change clears the uncreated checkout and never redirects to pay", async () => {
+  const page = mount({
+    checkout: async () => ({ success: false, status: 409, code: "LISTING_PRICE_CHANGED" }),
+  });
+  await page.settle();
+  page.find((node) => node.props?.["aria-label"] === "View Medicine").props.onClick();
+  await page.settle();
+  page.find((node) => node.type === "input" && node.props.type === "number").props.onChange({ target: { value: "1" } });
+  await page.settle();
+  const form = page.find((node) => node.type === "form" && node.props.className === "mt-5 space-y-4");
+  await form.props.onSubmit({ preventDefault() {} });
+  await page.settle();
+  assert.equal(page.calls[0][5], 2000);
+  assert.equal(page.redirects.length, 0);
+  assert.equal(page.storage.has("marketplaceCheckoutAttempt"), false);
 });
