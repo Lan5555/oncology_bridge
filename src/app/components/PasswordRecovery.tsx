@@ -75,8 +75,6 @@ export default function PasswordRecovery({
     }
   }
 
-  const inputClass =
-    "mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:outline-2 focus:outline-blue-700";
   const missingToken = mode === "reset" && ready && !token.current && !complete;
 
   return (
@@ -123,7 +121,7 @@ export default function PasswordRecovery({
                 htmlFor="recovery-email"
               >
                 Email address
-                <InputIcon icon={Mail}>
+                <InputIcon icon={Mail} className="mt-1.5">
                   <input
                     id="recovery-email"
                     type="email"
@@ -131,7 +129,6 @@ export default function PasswordRecovery({
                     required
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className={inputClass}
                     disabled={busy}
                   />
                 </InputIcon>
@@ -143,7 +140,7 @@ export default function PasswordRecovery({
                   htmlFor="recovery-password"
                 >
                   New password
-                  <InputIcon icon={LockKeyhole}>
+                  <InputIcon icon={LockKeyhole} className="mt-1.5">
                     <input
                       id="recovery-password"
                       type="password"
@@ -152,7 +149,6 @@ export default function PasswordRecovery({
                       minLength={8}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      className={inputClass}
                       disabled={busy}
                     />
                   </InputIcon>
@@ -162,7 +158,7 @@ export default function PasswordRecovery({
                   htmlFor="recovery-confirmation"
                 >
                   Confirm new password
-                  <InputIcon icon={ShieldCheck}>
+                  <InputIcon icon={ShieldCheck} className="mt-1.5">
                     <input
                       id="recovery-confirmation"
                       type="password"
@@ -171,7 +167,6 @@ export default function PasswordRecovery({
                       minLength={8}
                       value={confirmation}
                       onChange={(event) => setConfirmation(event.target.value)}
-                      className={inputClass}
                       disabled={busy}
                     />
                   </InputIcon>

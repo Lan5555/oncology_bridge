@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { ModalId, PageId } from "../../lib/types";
 import React, { useEffect, useMemo, useState } from "react";
+import InputIcon from "@/app/components/InputIcon";
 import { FACILITY_SERVICE } from "@/app/services/facility-service/facility-service";
 import {
   Plus,
@@ -336,15 +337,18 @@ const FacilitiesPage: React.FC<FacilitiesPageProps> = ({
 
       {/* Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
+        <InputIcon
+          icon={Search}
+          className="w-full [--icon-field-background:var(--w)] [--icon-field-font-size:14px] [--icon-field-radius:8px] sm:max-w-xs"
+        >
           <input
+            aria-label="Search facilities"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, code, or city..."
-            className="w-full rounded-lg border border-g200 bg-w py-2.5 pl-10 pr-4 text-sm text-g900 outline-none transition-all duration-150 placeholder:text-slate focus:border-[#1B3A6B] focus:bg-w focus:ring-4 focus:ring-[#1B3A6B]/8"
+            className="placeholder:text-slate"
           />
-        </div>
+        </InputIcon>
         <div className="flex flex-wrap items-center gap-1.5">
           {(["ALL", "ACTIVE", "PENDING", "SUSPENDED", "REJECTED"] as const).map(
             (s) => (

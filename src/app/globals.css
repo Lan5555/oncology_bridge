@@ -189,7 +189,7 @@
       ):not([type="hidden"]):not([type="color"]),
     select,
     textarea
-  ) {
+  ):where(:not([data-icon-field] > *)) {
   min-height: 44px;
   border: 1px solid var(--g200);
   border-radius: 12px;
@@ -203,7 +203,7 @@
 }
 .dashboard-shell
   :where(form, .portal-dialog)
-  :is(input, select, textarea):focus {
+  :is(input, select, textarea):where(:not([data-icon-field] > *)):focus {
   border-color: var(--portal-accent);
   background: var(--portal-raised);
   box-shadow: 0 0 0 3px

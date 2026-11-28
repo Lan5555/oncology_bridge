@@ -17,6 +17,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import ApiOptionSelect from "@/app/components/ApiOptionSelect";
 import CheckoutPrescriptionSelect from "@/app/components/CheckoutPrescriptionSelect";
+import InputIcon from "@/app/components/InputIcon";
 import { isPrescriptionUuid } from "@/app/lib/checkout-prescriptions";
 import {
   CHECKOUT_ATTEMPT_STORAGE,
@@ -494,27 +495,23 @@ export default function MarketplacePage({
         >
           <label className="grid gap-2 text-xs font-semibold text-g600">
             Find a medicine
-            <div className="relative">
-              <Search className="absolute left-3 top-3.5 size-4 text-g400" />
+            <InputIcon icon={Search} className={marketplace.searchField}>
               <input
-                className={`${field} ${marketplace.searchInput}`}
                 placeholder="Search generic name or brand"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
-            </div>
+            </InputIcon>
           </label>
           <label className="grid gap-2 text-xs font-semibold text-g600">
             Location
-            <div className="relative">
-              <MapPin className="absolute left-3 top-3.5 size-4 text-g400" />
+            <InputIcon icon={MapPin} className={marketplace.searchField}>
               <input
-                className={`${field} ${marketplace.searchInput}`}
                 placeholder="City or pharmacy"
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
               />
-            </div>
+            </InputIcon>
           </label>
           <ApiOptionSelect
             context="marketplace"
@@ -559,20 +556,24 @@ export default function MarketplacePage({
               purchase
             </span>
             <label className={marketplace.sortFilter}>
-              <SlidersHorizontal aria-hidden="true" />
               <span className="sr-only">Sort medicines</span>
-              <select
-                value={sort}
-                onChange={(event) => {
-                  setSort(event.target.value);
-                  setPage(1);
-                }}
+              <InputIcon
+                icon={SlidersHorizontal}
+                className={marketplace.sortField}
               >
-                <option value="newest">Newest listings</option>
-                <option value="price_asc">Price: low to high</option>
-                <option value="price_desc">Price: high to low</option>
-                <option value="expiry_asc">Expiry: soonest first</option>
-              </select>
+                <select
+                  value={sort}
+                  onChange={(event) => {
+                    setSort(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="newest">Newest listings</option>
+                  <option value="price_asc">Price: low to high</option>
+                  <option value="price_desc">Price: high to low</option>
+                  <option value="expiry_asc">Expiry: soonest first</option>
+                </select>
+              </InputIcon>
             </label>
           </div>
         </div>

@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import InputIcon from "@/app/components/InputIcon";
 import management from "@/app/components/Management.module.css";
 import RecordImageGallery from "@/app/components/RecordImageGallery";
 import {
@@ -225,12 +226,13 @@ export default function AdminRecordsPage({
           >
             <label className={management.teamSearch}>
               <span className="sr-only">Search {config.label}</span>
-              <Search className="size-3.5" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search records..."
-              />
+              <InputIcon icon={Search}>
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search records..."
+                />
+              </InputIcon>
             </label>
             <button type="submit" className={management.secondaryButton}>
               Search

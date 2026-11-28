@@ -879,12 +879,12 @@ export default function AuthPages({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className={`${inputClasses} pr-11`}
+                      className={inputClasses}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((s) => !s)}
-                      className={`absolute right-3 top-1/2 -translate-y-1/2 transition-colors ${mutedText}`}
+                      className={`transition-colors ${mutedText}`}
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
@@ -1217,10 +1217,7 @@ export default function AuthPages({
                             >
                               Phone Number
                             </label>
-                            <div className="relative">
-                              <Phone
-                                className={`absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`}
-                              />
+                            <InputIcon icon={Phone}>
                               <input
                                 autoComplete="tel"
                                 id="auth-input-5"
@@ -1230,9 +1227,9 @@ export default function AuthPages({
                                   setFacilityPhone(e.target.value)
                                 }
                                 placeholder="Enter facility phone number"
-                                className={`${inputClasses} pl-10`}
+                                className={inputClasses}
                               />
-                            </div>
+                            </InputIcon>
                           </div>
                         </div>
 
@@ -1245,10 +1242,7 @@ export default function AuthPages({
                               >
                                 Official Facility Email
                               </label>
-                              <div className="relative">
-                                <Mail
-                                  className={`absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`}
-                                />
+                              <InputIcon icon={Mail}>
                                 <input
                                   autoComplete="email"
                                   id="auth-input-6"
@@ -1258,9 +1252,9 @@ export default function AuthPages({
                                     setFacilityEmail(e.target.value)
                                   }
                                   placeholder="Enter facility email address"
-                                  className={`${inputClasses} pl-10`}
+                                  className={inputClasses}
                                 />
-                              </div>
+                              </InputIcon>
                             </div>
 
                             <div>
@@ -1270,10 +1264,7 @@ export default function AuthPages({
                               >
                                 Address
                               </label>
-                              <div className="relative">
-                                <MapPin
-                                  className={`absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`}
-                                />
+                              <InputIcon icon={MapPin}>
                                 <input
                                   autoComplete="street-address"
                                   id="auth-input-7"
@@ -1283,9 +1274,9 @@ export default function AuthPages({
                                     setFacilityAddress(e.target.value)
                                   }
                                   placeholder="Street address"
-                                  className={`${inputClasses} pl-10`}
+                                  className={inputClasses}
                                 />
-                              </div>
+                              </InputIcon>
                             </div>
                           </>
                         )}
@@ -1333,10 +1324,7 @@ export default function AuthPages({
                           className={`block text-sm font-medium ${labelText}`}
                         >
                           Find your facility
-                          <span className="relative mt-1.5 block">
-                            <Search
-                              className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`}
-                            />
+                          <InputIcon icon={Search} className="mt-1.5">
                             <input
                               value={facilitySearch}
                               onChange={(event) => {
@@ -1344,9 +1332,9 @@ export default function AuthPages({
                                 setSelectedFacilityId("");
                               }}
                               placeholder="Search by facility name, city or code"
-                              className={`${inputClasses} pl-10`}
+                              className={inputClasses}
                             />
-                          </span>
+                          </InputIcon>
                         </label>
                         {facilitiesLoading && (
                           <p
@@ -1550,7 +1538,7 @@ export default function AuthPages({
                         >
                           Password
                         </label>
-                        <div className="relative">
+                        <InputIcon>
                           <input
                             id="auth-input-14"
                             type={showPassword ? "text" : "password"}
@@ -1560,12 +1548,12 @@ export default function AuthPages({
                               setRegisterPassword(e.target.value)
                             }
                             placeholder="••••••••"
-                            className={`${inputClasses} pr-11`}
+                            className={inputClasses}
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword((s) => !s)}
-                            className={`absolute right-3 top-1/2 -translate-y-1/2 ${mutedText}`}
+                            className={mutedText}
                             aria-label={
                               showPassword ? "Hide password" : "Show password"
                             }
@@ -1576,7 +1564,7 @@ export default function AuthPages({
                               <Eye className="h-4 w-4" />
                             )}
                           </button>
-                        </div>
+                        </InputIcon>
                       </div>
                       <div>
                         <label
@@ -1585,7 +1573,7 @@ export default function AuthPages({
                         >
                           Confirm
                         </label>
-                        <div className="relative">
+                        <InputIcon>
                           <input
                             id="auth-input-15"
                             type={showConfirm ? "text" : "password"}
@@ -1593,12 +1581,12 @@ export default function AuthPages({
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             placeholder="••••••••"
-                            className={`${inputClasses} pr-11`}
+                            className={inputClasses}
                           />
                           <button
                             type="button"
                             onClick={() => setShowConfirm((s) => !s)}
-                            className={`absolute right-3 top-1/2 -translate-y-1/2 ${mutedText}`}
+                            className={mutedText}
                             aria-label={
                               showConfirm
                                 ? "Hide confirmation"
@@ -1611,7 +1599,7 @@ export default function AuthPages({
                               <Eye className="h-4 w-4" />
                             )}
                           </button>
-                        </div>
+                        </InputIcon>
                       </div>
                     </div>
                     {confirmPassword.length > 0 && !passwordsMatch && (

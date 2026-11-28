@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import EmptyState from "@/app/components/EmptyState";
+import InputIcon from "@/app/components/InputIcon";
 import management from "@/app/components/Management.module.css";
 import { useManagementDialog } from "@/app/hooks/useManagementDialog";
 import {
@@ -780,8 +781,7 @@ export default function UsersPage({
               member access.
             </p>
           </div>
-          <div className={management.teamSearch}>
-            <Search className="size-3.5" />
+          <InputIcon icon={Search} className={management.teamSearch}>
             <input
               aria-label="Search members"
               placeholder="Search name, email or facility..."
@@ -791,7 +791,7 @@ export default function UsersPage({
                 setUserPage(1);
               }}
             />
-          </div>
+          </InputIcon>
         </div>
         <div className={management.directoryToolbar}>
           <div className={management.teamTabs}>

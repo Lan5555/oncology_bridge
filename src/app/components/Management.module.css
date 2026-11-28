@@ -450,23 +450,11 @@
   max-width: 620px;
 }
 .sectionSearch {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-width: 220px;
-}
-.sectionSearch svg {
-  position: absolute;
-  left: 12px;
-  color: var(--management-muted);
-}
-.sectionSearch input {
-  width: 100%;
-  border: 1px solid var(--management-line);
-  border-radius: 12px;
-  background: var(--management-surface);
-  padding: 11px 12px 11px 38px;
-  font-size: 12px;
+  min-width: min(220px, 100%);
+  --icon-field-border: var(--management-line);
+  --icon-field-background: var(--management-surface);
+  --icon-field-icon-color: var(--management-muted);
+  --icon-field-font-size: 12px;
 }
 .panel {
   border-radius: 20px;
@@ -530,45 +518,9 @@
   color: var(--management-accent);
 }
 .loginField {
-  position: relative;
-  min-width: 0;
-}
-/* Outrank the shared form input rule, including its attribute selectors. */
-.console form .loginField > input[type][id] {
-  min-height: 48px;
-  box-sizing: border-box;
-  padding: 12px 16px 12px 44px;
-}
-.console form .loginPasswordField > input[type][id] {
-  padding-right: 48px;
-}
-.loginFieldIcon {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.loginFieldIcon svg,
-.loginPasswordToggle svg {
-  display: block;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-.loginPasswordToggle {
-  position: absolute;
-  inset: 0 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  border-radius: 0 12px 12px 0;
+  --icon-field-height: 48px;
+  --icon-field-background: color-mix(in srgb, var(--g50) 65%, var(--w));
+  --icon-field-font-size: 14px;
 }
 
 .team {
@@ -799,26 +751,13 @@
   background: color-mix(in srgb, var(--p) 8%, transparent);
 }
 .teamSearch {
-  position: relative;
-  display: flex;
-  align-items: center;
   flex: 1;
-  min-width: 170px;
+  min-width: min(170px, 100%);
   max-width: 300px;
-}
-.teamSearch svg {
-  position: absolute;
-  left: 11px;
-  color: var(--g400);
-}
-.teamSearch input {
-  width: 100%;
-  padding: 10px 10px 10px 34px;
-  border: 1px solid var(--g200);
-  border-radius: 9px;
-  background: var(--w);
-  color: var(--g800);
-  font-size: 11px;
+  --icon-field-height: 44px;
+  --icon-field-radius: 9px;
+  --icon-field-icon-size: 14px;
+  --icon-field-font-size: 12px;
 }
 .tableScroll {
   overflow-x: auto;
@@ -944,13 +883,19 @@
 }
 .team
   [role="dialog"]
-  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):where(
+    :not([data-icon-field] > *)
+  ),
 .team
   form[aria-labelledby]
-  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):where(
+    :not([data-icon-field] > *)
+  ),
 .console
   form
-  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):where(
+    :not([data-icon-field] > *)
+  ) {
   background: color-mix(in srgb, var(--g50) 65%, var(--w));
   color: var(--g800);
   border: 1px solid var(--g200);
@@ -961,8 +906,12 @@
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
-.console form :is(input, select, textarea):focus,
-.team form :is(input, select, textarea):focus {
+.console
+  form
+  :is(input, select, textarea):where(:not([data-icon-field] > *)):focus,
+.team
+  form
+  :is(input, select, textarea):where(:not([data-icon-field] > *)):focus {
   border-color: var(--p);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--p) 12%, transparent);
 }

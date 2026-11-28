@@ -31,6 +31,7 @@ import {
 } from "react";
 import BulkMedicineEditor from "@/app/components/BulkMedicineEditor";
 import EmptyState from "@/app/components/EmptyState";
+import InputIcon from "@/app/components/InputIcon";
 import { medicineUnavailable } from "@/app/lib/medicine-availability";
 import { notifyResult } from "@/app/lib/notifications";
 import { MEDICINE_SERVICE } from "@/app/services/medicine-service/medicine-service";
@@ -922,8 +923,7 @@ function CatalogField({
           <span className={styles.optional}>Optional</span>
         )}
       </span>
-      <span className={styles.inputWrap}>
-        <Icon size={16} aria-hidden="true" />
+      <InputIcon icon={Icon} className={styles.inputWrap}>
         <input
           required={required}
           value={value}
@@ -931,7 +931,7 @@ function CatalogField({
           placeholder={placeholder}
           inputMode={numeric ? "numeric" : undefined}
         />
-      </span>
+      </InputIcon>
       {hint && <span className={styles.hint}>{hint}</span>}
     </label>
   );

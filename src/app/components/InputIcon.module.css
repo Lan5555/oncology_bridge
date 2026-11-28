@@ -1,22 +1,80 @@
 .field {
-  position: relative;
-  display: block;
-  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   min-width: 0;
+  min-height: var(--icon-field-height, 46px);
+  padding-inline-start: 13px;
+  border: 1px solid
+    var(--icon-field-border, var(--auth-line, var(--form-line, var(--g200))));
+  border-radius: var(--icon-field-radius, 12px);
+  background: var(
+    --icon-field-background,
+    var(--auth-input, var(--form-input, var(--portal-input, var(--w))))
+  );
+}
+.field:focus-within {
+  border-color: var(
+    --icon-field-accent,
+    var(--auth-accent, var(--form-accent, var(--p)))
+  );
+  box-shadow: 0 0 0 3px
+    color-mix(
+      in srgb,
+      var(--icon-field-accent, var(--auth-accent, var(--form-accent, var(--p))))
+        16%,
+      transparent
+    );
 }
 .icon {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: 14px;
-  width: 17px;
-  height: 17px;
-  transform: translateY(-50%);
-  color: var(--auth-accent, var(--form-accent, #315fba));
+  flex: none;
+  width: var(--icon-field-icon-size, 16px);
+  height: var(--icon-field-icon-size, 16px);
+  color: var(
+    --icon-field-icon-color,
+    var(--auth-accent, var(--form-accent, var(--g500)))
+  );
   pointer-events: none;
-  z-index: 1;
 }
 .field > :is(input, select, textarea) {
-  /* Keep space for the icon across shared and page-specific input styles. */
-  padding-inline-start: 42px !important;
-  margin-top: 0;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--icon-field-height, 46px) - 2px);
+  margin: 0;
+  padding-block: 9px;
+  padding-inline: 0 13px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--icon-field-color, var(--form-text, var(--g900)));
+  font-weight: 400;
+  font-size: var(--icon-field-font-size, inherit);
+}
+.field > :is(input, textarea)::placeholder {
+  color: var(--form-muted, var(--auth-muted, var(--g500)));
+}
+.field > :disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.field > :is(input, select, textarea):focus {
+  outline: none;
+  box-shadow: none;
+}
+.field:has(> button) > input {
+  padding-inline-end: 0;
+}
+.field > button {
+  align-self: stretch;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: inherit;
+}
+.field > button:focus-visible {
+  outline: 2px solid
+    var(--icon-field-accent, var(--auth-accent, var(--form-accent, var(--p))));
+  outline-offset: -4px;
 }

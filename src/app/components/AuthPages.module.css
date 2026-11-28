@@ -27,7 +27,10 @@
 .page *::after {
   box-sizing: border-box;
 }
-.page :is(input, select, textarea, button, a):focus-visible {
+.page
+  :is(input, select, textarea, button, a):where(
+    :not([data-icon-field] > :is(input, select, textarea))
+  ):focus-visible {
   outline: 3px solid var(--auth-accent);
   outline-offset: 3px;
 }
@@ -272,7 +275,10 @@
   line-height: 1.3;
   letter-spacing: -0.9px;
 }
-.card :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+.card
+  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):where(
+    :not([data-icon-field] > *)
+  ) {
   min-width: 0;
   width: 100%;
   min-height: 46px;
@@ -281,9 +287,12 @@
   background: var(--auth-input);
   font-size: 14px;
 }
-.card :is(input, select, textarea):focus {
+.card :is(input, select, textarea):where(:not([data-icon-field] > *)):focus {
   border-color: var(--auth-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--auth-accent) 12%, transparent);
+}
+.card [data-icon-field] {
+  --icon-field-font-size: 14px;
 }
 .card input[type="file"] {
   max-width: 100%;

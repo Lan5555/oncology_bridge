@@ -93,7 +93,10 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
-.page :is(button, input, select):focus-visible {
+.page
+  :is(button, input, select):where(
+    :not([data-icon-field] > input)
+  ):focus-visible {
   outline: 2px solid var(--catalog-accent);
   outline-offset: 3px;
 }
@@ -627,7 +630,7 @@
 }
 .fieldGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 17px;
 }
 .field {
@@ -652,29 +655,12 @@
   margin-left: 8px;
 }
 .inputWrap {
-  position: relative;
-  display: block;
-}
-.inputWrap > svg {
-  position: absolute;
-  left: 13px;
-  top: 15px;
-  color: var(--g400);
-  pointer-events: none;
-}
-.page .editor .inputWrap input {
-  padding-inline-start: 40px;
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid var(--g200);
-  border-radius: 10px;
-  color: var(--g900);
-  background: var(--w);
-  font-size: 12px;
-  font-weight: 400;
-}
-.page .editor .inputWrap input:focus {
-  border-color: var(--catalog-accent);
+  --icon-field-height: 44px;
+  --icon-field-radius: 10px;
+  --icon-field-background: var(--w);
+  --icon-field-accent: var(--catalog-accent);
+  --icon-field-icon-color: var(--g400);
+  --icon-field-font-size: 12px;
 }
 .hint {
   font-size: 10px;
@@ -986,7 +972,7 @@
     padding-inline: 18px;
   }
   .fieldGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .formFooter {
     margin-inline: -18px;

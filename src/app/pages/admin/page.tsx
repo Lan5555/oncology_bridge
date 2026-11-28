@@ -49,6 +49,7 @@ import { useRouter } from "next/navigation";
 import type React from "react";
 import { useEffect, useState } from "react";
 import BrandLogo from "@/app/components/BrandLogo";
+import InputIcon from "@/app/components/InputIcon";
 import OrdersScreen from "@/app/components/OrdersScreen";
 import { adminMetric } from "@/app/lib/admin-metric";
 import {
@@ -1528,10 +1529,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
                   >
                     Email
                   </label>
-                  <div className={management.loginField}>
-                    <span className={`${management.loginFieldIcon} ${mutedText}`} aria-hidden="true">
-                      <Mail className="size-4" />
-                    </span>
+                  <InputIcon icon={Mail} className={management.loginField}>
                     <input
                       id="admin-login-email"
                       type="email"
@@ -1542,10 +1540,9 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
                         if (loginError) setLoginError("");
                       }}
                       placeholder="Enter your admin email"
-                      className={`${baseInputClasses} py-3 pl-11 pr-4`}
                       required
                     />
-                  </div>
+                  </InputIcon>
                 </div>
 
                 <div>
@@ -1560,10 +1557,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
                       Contact your administrator to reset access
                     </span>
                   </div>
-                  <div className={`${management.loginField} ${management.loginPasswordField}`}>
-                    <span className={`${management.loginFieldIcon} ${mutedText}`} aria-hidden="true">
-                      <Lock className="size-4" />
-                    </span>
+                  <InputIcon icon={Lock} className={management.loginField}>
                     <input
                       id="admin-login-password"
                       autoComplete="current-password"
@@ -1574,7 +1568,6 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
                         if (loginError) setLoginError("");
                       }}
                       placeholder="Enter your password"
-                      className={`${baseInputClasses} py-3 pl-11 pr-12`}
                       required
                     />
                     <button
@@ -1583,7 +1576,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
                         showPassword ? "Hide password" : "Show password"
                       }
                       onClick={() => setShowPassword((s) => !s)}
-                      className={`${management.loginPasswordToggle} ${mutedText} hover:text-[#1B3A6B]`}
+                      className={`${mutedText} hover:text-[#1B3A6B]`}
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -1591,7 +1584,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
                         <Eye className="h-4 w-4" aria-hidden="true" />
                       )}
                     </button>
-                  </div>
+                  </InputIcon>
                 </div>
 
                 {/* FIX: previously an empty-field submit failed silently.
@@ -2622,12 +2615,13 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
                 {section === "verification" && (
                   <label className={management.sectionSearch}>
                     <span className="sr-only">Search applications</span>
-                    <Search className="size-4" />
-                    <input
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Search applicant or licence"
-                    />
+                    <InputIcon icon={Search}>
+                      <input
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search applicant or licence"
+                      />
+                    </InputIcon>
                   </label>
                 )}
               </div>

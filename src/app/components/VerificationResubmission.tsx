@@ -61,8 +61,6 @@ export default function VerificationResubmission() {
     }
   }
 
-  const inputClass =
-    "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-2 focus:outline-blue-700";
   return (
     <main
       className={`${formStyles.page} flex min-h-svh items-center justify-center px-5 py-12`}
@@ -99,7 +97,7 @@ export default function VerificationResubmission() {
                   <legend>Account access</legend>
                   <label className="block text-sm font-medium">
                     Account email
-                    <InputIcon icon={Mail}>
+                    <InputIcon icon={Mail} className="mt-1.5">
                       <input
                         required
                         type="email"
@@ -107,20 +105,18 @@ export default function VerificationResubmission() {
                         autoComplete="username"
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
-                        className={inputClass}
                       />
                     </InputIcon>
                   </label>
                   <label className="block text-sm font-medium">
                     Current password
-                    <InputIcon icon={LockKeyhole}>
+                    <InputIcon icon={LockKeyhole} className="mt-1.5">
                       <input
                         required
                         ref={password}
                         type="password"
                         name="password"
                         autoComplete="current-password"
-                        className={inputClass}
                       />
                     </InputIcon>
                   </label>
@@ -129,14 +125,13 @@ export default function VerificationResubmission() {
                   <legend>Professional details</legend>
                   <label className="block text-sm font-medium">
                     New account type
-                    <InputIcon icon={UserRound}>
+                    <InputIcon icon={UserRound} className="mt-1.5">
                       <select
                         required
                         value={accountType}
                         onChange={(event) =>
                           setAccountType(event.target.value as AccountType)
                         }
-                        className={inputClass}
                         aria-describedby="registry-note"
                       >
                         <option value="" disabled>
@@ -160,14 +155,13 @@ export default function VerificationResubmission() {
                   </p>
                   <label className="block text-sm font-medium">
                     New licence number
-                    <InputIcon icon={BadgeCheck}>
+                    <InputIcon icon={BadgeCheck} className="mt-1.5">
                       <input
                         required
                         name="license_number"
                         autoComplete="off"
                         value={licence}
                         onChange={(event) => setLicence(event.target.value)}
-                        className={inputClass}
                       />
                     </InputIcon>
                   </label>

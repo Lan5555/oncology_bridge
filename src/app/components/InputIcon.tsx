@@ -4,14 +4,21 @@ import styles from "./InputIcon.module.css";
 
 export default function InputIcon({
   icon: Icon,
+  className,
   children,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <span className={styles.field}>
-      <Icon className={styles.icon} strokeWidth={1.7} aria-hidden="true" />
+    <span
+      data-icon-field=""
+      className={className ? `${styles.field} ${className}` : styles.field}
+    >
+      {Icon && (
+        <Icon className={styles.icon} strokeWidth={1.7} aria-hidden="true" />
+      )}
       {children}
     </span>
   );
