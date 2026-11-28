@@ -340,7 +340,7 @@ test("bulk service uses the authenticated shared client and dedicated endpoint",
   ).MEDICINE_SERVICE;
   await service.createBulk([medicine()]);
   assert.deepEqual(plain(calls), [
-    ["/api/medicines/bulk", { medicines: [medicine()] }],
+    ["/api/medicines/bulk", { medicines: [medicine()] }, { admin: false }],
   ]);
 });
 

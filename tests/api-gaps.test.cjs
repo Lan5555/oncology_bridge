@@ -26,6 +26,7 @@ function setup(userSession = true, responseStatus = 200, responseData = {}) {
         if (name === "@/app/hooks/service/core-service") return load("src/app/hooks/service/core-service.ts");
         if (name === "../api-routes" || name === "@/app/services/api-routes") return load("src/app/services/api-routes.ts");
         if (name === "./net-response" || name === "@/app/hooks/service/net-response") return load("src/app/hooks/service/net-response.ts");
+        if (name === "@/app/lib/medicine-availability") return load("src/app/lib/medicine-availability.ts");
         throw new Error(`Unexpected import ${name}`);
       },
     });
@@ -79,6 +80,33 @@ test("stock intake does not borrow a stored network admin session", async () => 
   const { INVENTORY_SERVICE } = app.load("src/app/services/inventory-service/inventory-service.ts");
   await INVENTORY_SERVICE.listIntakeMedicines();
   assert.equal(app.requests[0].headers.Authorization, undefined);
+});
+
+test("admin category and catalogue requests use the admin session even when a facility session exists", async () => {
+  const app = setup();
+  const { ADMIN_SERVICE } = app.load("src/app/services/admin-service/admin-service.ts");
+  const { MEDICINE_SERVICE } = app.load("src/app/services/medicine-service/medicine-service.ts");
+  const category = { label: "Biologics", position: 10 };
+  await ADMIN_SERVICE.marketplaceCategories();
+  await ADMIN_SERVICE.createMarketplaceCategory(category);
+  await ADMIN_SERVICE.updateMarketplaceCategory({ ...category, value: "Biologics", active: false });
+  await MEDICINE_SERVICE.list("page=2&limit=100", true);
+  await MEDICINE_SERVICE.create({}, true);
+  await MEDICINE_SERVICE.createBulk([], true);
+  await MEDICINE_SERVICE.update("abc", {}, { admin: true });
+  await MEDICINE_SERVICE.remove("abc", true);
+  assert.deepEqual(app.requests.map((entry) => [entry.method, new URL(entry.url).pathname]), [
+    ["GET", "/admin/api/marketplace-categories"],
+    ["POST", "/admin/api/marketplace-categories"],
+    ["PATCH", "/admin/api/marketplace-categories"],
+    ["GET", "/api/medicines"],
+    ["POST", "/api/medicines"],
+    ["POST", "/api/medicines/bulk"],
+    ["PATCH", "/api/medicines/abc"],
+    ["DELETE", "/api/medicines/abc"],
+  ]);
+  assert.ok(app.requests.every((entry) => entry.headers.Authorization === "Bearer admin-token"));
+  assert.deepEqual(JSON.parse(app.requests[2].body), { ...category, value: "Biologics", active: false });
 });
 
 test("admin prescription review uses admin bearer tokens and exact decision payloads", async () => {

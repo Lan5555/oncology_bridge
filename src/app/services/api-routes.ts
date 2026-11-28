@@ -162,6 +162,7 @@ export class Routes {
   // The current backend exposes the shared login endpoint; authorization for
   // admin APIs is still enforced by the backend using the returned Role C JWT.
   static ADMIN_LOGIN = Routes.SIGN_IN;
+  static ADMIN_MARKETPLACE_CATEGORIES = "/admin/api/marketplace-categories";
   static ADMIN_VERIFICATIONS = (status = "MANUAL_REVIEW") =>
     `/admin/api/verifications${query({ status, page: 1, limit: 50 })}`;
   static ADMIN_VERIFICATION_DECISION = (

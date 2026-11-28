@@ -49,7 +49,16 @@ type Medicine = {
   gtin?: string;
 };
 
-export default function MedicinesPage() {
+export default function MedicinesPage({
+  admin = false,
+  permissions = [],
+}: {
+  admin?: boolean;
+  permissions?: string[];
+} = {}) {
+  const canCreate = !admin || permissions.includes("medicine.create");
+  const canEdit = !admin || permissions.includes("medicine.update");
+  const canRemove = !admin || permissions.includes("medicine.delete");
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [genericName, setGenericName] = useState("");
   const [brand, setBrand] = useState("");
@@ -62,6 +71,8 @@ export default function MedicinesPage() {
   const [formError, setFormError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadedPage, setLoadedPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -99,22 +110,42 @@ export default function MedicinesPage() {
     }
     return true;
   };
-  const load = useCallback(async () => {
-    const currentRequest = ++requestId.current;
-    setLoading(true);
-    setLoadError("");
-    const response = await MEDICINE_SERVICE.list();
-    if (currentRequest !== requestId.current) return;
-    if (response.success)
-      setMedicines(
-        unwrapArray(response.data).filter(
-          (medicine) => !medicineUnavailable(medicine),
-        ),
+  const load = useCallback(
+    async (page = 1) => {
+      const currentRequest = ++requestId.current;
+      setLoading(true);
+      setLoadError("");
+      const response = await MEDICINE_SERVICE.list(
+        admin ? `page=${page}&limit=100` : "",
+        admin,
       );
-    else
-      setLoadError(response.message || "Medicine catalog could not be loaded.");
-    setLoading(false);
-  }, []);
+      if (currentRequest !== requestId.current) return;
+      if (response.success) {
+        const medicines = unwrapArray(response.data).filter(
+          (medicine) => !medicineUnavailable(medicine),
+        ) as Medicine[];
+        setMedicines((current) =>
+          page === 1
+            ? medicines
+            : [
+                ...new Map(
+                  [...current, ...medicines].map((medicine) => [
+                    medicine.id,
+                    medicine,
+                  ]),
+                ).values(),
+              ],
+        );
+        setLoadedPage(page);
+        setHasMore(admin && Number(response.data?.total) > page * 100);
+      } else
+        setLoadError(
+          response.message || "Medicine catalog could not be loaded.",
+        );
+      setLoading(false);
+    },
+    [admin],
+  );
   useEffect(() => {
     void load();
     return () => {
@@ -124,14 +155,17 @@ export default function MedicinesPage() {
 
   const createMedicine = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy || !validateForm()) return;
+    if (!canCreate || busy || !validateForm()) return;
     setBusy(true);
     setFormError("");
-    const response = await MEDICINE_SERVICE.create({
-      ...requiredFields,
-      strength: strength.trim() || undefined,
-      gtin: gtin.trim() || undefined,
-    });
+    const response = await MEDICINE_SERVICE.create(
+      {
+        ...requiredFields,
+        strength: strength.trim() || undefined,
+        gtin: gtin.trim() || undefined,
+      },
+      admin,
+    );
     notifyResult(
       response,
       "Medicine created.",
@@ -151,14 +185,18 @@ export default function MedicinesPage() {
   };
   const updateMedicine = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editTarget || busy || !validateForm()) return;
+    if (!canEdit || !editTarget || busy || !validateForm()) return;
     setBusy(true);
     setFormError("");
-    const response = await MEDICINE_SERVICE.update(editTarget.id, {
-      ...requiredFields,
-      strength: strength.trim() || null,
-      gtin: gtin.trim() || null,
-    });
+    const response = await MEDICINE_SERVICE.update(
+      editTarget.id,
+      {
+        ...requiredFields,
+        strength: strength.trim() || null,
+        gtin: gtin.trim() || null,
+      },
+      { admin },
+    );
     notifyResult(
       response,
       "Medicine updated.",
@@ -195,10 +233,10 @@ export default function MedicinesPage() {
     setEditorOpen(true);
   };
   const deleteMedicine = async () => {
-    if (!deleteTarget || busy) return;
+    if (!canRemove || !deleteTarget || busy) return;
     setBusy(true);
     setFormError("");
-    const response = await MEDICINE_SERVICE.remove(deleteTarget.id);
+    const response = await MEDICINE_SERVICE.remove(deleteTarget.id, admin);
     notifyResult(
       response,
       "Medicine removed.",
@@ -263,7 +301,7 @@ export default function MedicinesPage() {
       <header className={styles.header}>
         <div>
           <div className={styles.eyebrow}>
-            <span>Pharmacy workspace</span>
+            <span>{admin ? "Admin workspace" : "Pharmacy workspace"}</span>
             <ChevronRight size={12} />
             <span>Medicine catalog</span>
           </div>
@@ -277,26 +315,28 @@ export default function MedicinesPage() {
             A clear reference for the medicines behind your inventory.
           </p>
         </div>
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={() => setBulkOpen(true)}
-            disabled={busy}
-          >
-            <Plus size={17} />
-            Bulk add medicines
-          </button>
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={startCreate}
-            disabled={busy}
-          >
-            <Plus size={17} />
-            Add medicine
-          </button>
-        </div>
+        {canCreate && (
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => setBulkOpen(true)}
+              disabled={busy}
+            >
+              <Plus size={17} />
+              Bulk add medicines
+            </button>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={startCreate}
+              disabled={busy}
+            >
+              <Plus size={17} />
+              Add medicine
+            </button>
+          </div>
+        )}
       </header>
 
       <aside className={styles.context} aria-label="About the medicine catalog">
@@ -332,6 +372,7 @@ export default function MedicinesPage() {
 
       <BulkMedicineEditor
         open={bulkOpen}
+        admin={admin}
         onClose={() => setBulkOpen(false)}
         onCreated={(count) => {
           setNotice(
@@ -539,29 +580,33 @@ export default function MedicinesPage() {
                     </dd>
                   </dl>
                   <div className={styles.actions}>
-                    <button
-                      type="button"
-                      aria-label={`Edit ${medicine.generic_name || "medicine"}`}
-                      title="Edit medicine"
-                      onClick={() => startEdit(medicine)}
-                      disabled={busy}
-                    >
-                      <Edit2 size={15} />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${medicine.generic_name || "medicine"}`}
-                      title="Remove medicine"
-                      className={styles.deleteAction}
-                      disabled={busy}
-                      onClick={() => {
-                        setFormError("");
-                        setDeleteTarget(medicine);
-                      }}
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        aria-label={`Edit ${medicine.generic_name || "medicine"}`}
+                        title="Edit medicine"
+                        onClick={() => startEdit(medicine)}
+                        disabled={busy}
+                      >
+                        <Edit2 size={15} />
+                        <span>Edit</span>
+                      </button>
+                    )}
+                    {canRemove && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${medicine.generic_name || "medicine"}`}
+                        title="Remove medicine"
+                        className={styles.deleteAction}
+                        disabled={busy}
+                        onClick={() => {
+                          setFormError("");
+                          setDeleteTarget(medicine);
+                        }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 </article>
               ))}
@@ -592,27 +637,41 @@ export default function MedicinesPage() {
                     : "Add your first medicine to record its product details and connect it with inventory."
                 }
                 action={
-                  <button
-                    type="button"
-                    className={styles.primary}
-                    onClick={hasFilters ? clearFilters : startCreate}
-                  >
-                    {hasFilters ? (
-                      <>
-                        <X size={15} />
-                        Clear filters
-                      </>
-                    ) : (
-                      <>
-                        <Plus size={15} />
-                        Add medicine
-                      </>
-                    )}
-                  </button>
+                  hasFilters || canCreate ? (
+                    <button
+                      type="button"
+                      className={styles.primary}
+                      onClick={hasFilters ? clearFilters : startCreate}
+                    >
+                      {hasFilters ? (
+                        <>
+                          <X size={15} />
+                          Clear filters
+                        </>
+                      ) : (
+                        <>
+                          <Plus size={15} />
+                          Add medicine
+                        </>
+                      )}
+                    </button>
+                  ) : undefined
                 }
               />
             </div>
           )
+        )}
+        {hasMore && (
+          <div className="px-4 pb-4">
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={loading}
+              onClick={() => void load(loadedPage + 1)}
+            >
+              Load more medicines
+            </button>
+          </div>
         )}
       </section>
 

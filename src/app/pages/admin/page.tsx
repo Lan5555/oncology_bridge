@@ -88,6 +88,7 @@ import type {
 } from "@/app/services/bridge-data/bridge-data-service";
 import { DASHBOARD_SERVICE } from "@/app/services/dashboard-service/dashboard-service";
 import { USER_SERVICE } from "@/app/services/user-service/user-service";
+import AdminMedicinesWorkspace from "./AdminMedicinesWorkspace";
 import AdminRecordsPage from "./AdminRecordsPage";
 import AdminSidebarNavigation from "./AdminSidebarNavigation";
 
@@ -2648,7 +2649,10 @@ const AdminPage: React.FC<AdminPageProps> = ({ onNav }) => {
               {section === "orders" && <OrdersScreen admin />}
               {section === "shipments" && <ShipmentMonitoringScreen admin canSync={adminPermissions.includes("admin.access") && adminPermissions.includes("coldchain.manage")} />}
               {section === "prescriptions" && <AdminPrescriptionsPage canReview={adminPermissions.includes("prescription.review")} />}
-              {isAdminResource(section) && section !== "prescriptions" && (
+              {section === "medicines" && (
+                <AdminMedicinesWorkspace permissions={adminPermissions} />
+              )}
+              {isAdminResource(section) && section !== "prescriptions" && section !== "medicines" && (
                 <AdminRecordsPage key={section} resource={section} />
               )}
               {section === "overview" && (

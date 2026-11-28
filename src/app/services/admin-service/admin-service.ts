@@ -1,7 +1,32 @@
 import { CoreService } from "@/app/hooks/service/core-service";
 import { Routes } from "../api-routes";
 
+export type MarketplaceCategory = {
+  value: string;
+  label: string;
+  position: number;
+  active: boolean;
+};
+
 class AdminService extends CoreService {
+  async marketplaceCategories() {
+    return this.get(Routes.ADMIN_MARKETPLACE_CATEGORIES, { admin: true });
+  }
+
+  async createMarketplaceCategory(
+    payload: Pick<MarketplaceCategory, "label" | "position">,
+  ) {
+    return this.send(Routes.ADMIN_MARKETPLACE_CATEGORIES, payload, {
+      admin: true,
+    });
+  }
+
+  async updateMarketplaceCategory(payload: MarketplaceCategory) {
+    return this.update(Routes.ADMIN_MARKETPLACE_CATEGORIES, payload, {
+      admin: true,
+    });
+  }
+
   async session() {
     return await this.get(Routes.ME, { admin: true });
   }

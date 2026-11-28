@@ -19,10 +19,12 @@ type MedicineNode = { id: number; value: BulkMedicine; x: number; y: number };
 
 export default function BulkMedicineEditor({
   open,
+  admin = false,
   onClose,
   onCreated,
 }: {
   open: boolean;
+  admin?: boolean;
   onClose: () => void;
   onCreated: (count: number) => void;
 }) {
@@ -94,7 +96,7 @@ export default function BulkMedicineEditor({
     setErrors([]);
     setMessage("");
     try {
-      const response = await MEDICINE_SERVICE.createBulk(payload);
+      const response = await MEDICINE_SERVICE.createBulk(payload, admin);
       if (!response.success || response.status !== 201) {
         setReview(false);
         showErrors(
