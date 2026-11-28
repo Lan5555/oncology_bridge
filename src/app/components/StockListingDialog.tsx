@@ -602,7 +602,7 @@ export default function StockListingDialog({
                     <strong>Prescription required</strong>
                     <small>
                       {listing?.clinicalPrescriptionRequired
-                        ? "The medicine catalogue requires a prescription for this medicine."
+                        ? "The catalogue requires a prescription. A catalogue administrator can review this in Admin → Drug catalogue → Edit medicine."
                         : "Buyers must provide an approved prescription."}
                     </small>
                   </span>

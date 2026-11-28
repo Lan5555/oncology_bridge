@@ -30,7 +30,7 @@ class MedicineService extends CoreService {
   }
   async update(
     id: string,
-    payload: MedicinePayload,
+    payload: MedicinePayload | { prescription_required: boolean },
     options: { admin?: boolean } = {},
   ) {
     return await super.update(Routes.MEDICINE_ITEM(id), payload, options);

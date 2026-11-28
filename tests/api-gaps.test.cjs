@@ -93,7 +93,7 @@ test("admin category and catalogue requests use the admin session even when a fa
   await MEDICINE_SERVICE.list("page=2&limit=100", true);
   await MEDICINE_SERVICE.create({}, true);
   await MEDICINE_SERVICE.createBulk([], true);
-  await MEDICINE_SERVICE.update("abc", {}, { admin: true });
+  await MEDICINE_SERVICE.update("abc", { prescription_required: false }, { admin: true });
   await MEDICINE_SERVICE.remove("abc", true);
   assert.deepEqual(app.requests.map((entry) => [entry.method, new URL(entry.url).pathname]), [
     ["GET", "/admin/api/marketplace-categories"],
@@ -106,6 +106,7 @@ test("admin category and catalogue requests use the admin session even when a fa
     ["DELETE", "/api/medicines/abc"],
   ]);
   assert.ok(app.requests.every((entry) => entry.headers.Authorization === "Bearer admin-token"));
+  assert.deepEqual(JSON.parse(app.requests[6].body), { prescription_required: false });
   assert.deepEqual(JSON.parse(app.requests[2].body), { ...category, value: "Biologics", active: false });
 });
 

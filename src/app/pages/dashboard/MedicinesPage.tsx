@@ -48,6 +48,7 @@ type Medicine = {
   storage_temperature?: string;
   strength?: string;
   gtin?: string;
+  prescription_required?: boolean;
 };
 
 export default function MedicinesPage({
@@ -78,6 +79,13 @@ export default function MedicinesPage({
   const [editorOpen, setEditorOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Medicine | null>(null);
+  const [prescriptionRequired, setPrescriptionRequired] = useState<
+    boolean | null
+  >(null);
+  const [requirementNotice, setRequirementNotice] = useState<{
+    message: string;
+    error: boolean;
+  } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Medicine | null>(null);
   const [query, setQuery] = useState("");
   const [formFilter, setFormFilter] = useState("");
@@ -218,6 +226,8 @@ export default function MedicinesPage({
   };
   const startEdit = (medicine: Medicine) => {
     setEditTarget(medicine);
+    setPrescriptionRequired(medicine.prescription_required ?? null);
+    setRequirementNotice(null);
     setGenericName(medicine.generic_name ?? "");
     setBrand(medicine.brand_name ?? medicine.brand ?? "");
     setManufacturer(medicine.manufacturer ?? "");
@@ -227,6 +237,57 @@ export default function MedicinesPage({
     setGtin(medicine.gtin ?? "");
     setFormError("");
     setEditorOpen(true);
+  };
+  const savePrescriptionRequirement = async () => {
+    if (
+      !admin ||
+      !canEdit ||
+      !editTarget ||
+      busy ||
+      prescriptionRequired === null ||
+      prescriptionRequired === editTarget.prescription_required
+    )
+      return;
+    setBusy(true);
+    setRequirementNotice(null);
+    const response = await MEDICINE_SERVICE.update(
+      editTarget.id,
+      { prescription_required: prescriptionRequired },
+      { admin: true },
+    );
+    setBusy(false);
+    if (
+      !response.success ||
+      response.data?.prescription_required !== prescriptionRequired
+    ) {
+      setRequirementNotice({
+        message: response.success
+          ? "The server didn’t confirm the new prescription requirement."
+          : response.message ||
+            "The prescription requirement couldn’t be saved.",
+        error: true,
+      });
+      return;
+    }
+    const saved = {
+      ...editTarget,
+      prescription_required: prescriptionRequired,
+    };
+    setEditTarget(saved);
+    setMedicines((current) =>
+      current.map((medicine) =>
+        medicine.id === saved.id
+          ? {
+              ...medicine,
+              prescription_required: prescriptionRequired,
+            }
+          : medicine,
+      ),
+    );
+    setRequirementNotice({
+      message: "Prescription requirement saved.",
+      error: false,
+    });
   };
   const startCreate = () => {
     if (editTarget) resetForm();
@@ -784,6 +845,59 @@ export default function MedicinesPage({
               />
             </div>
           </fieldset>
+          {admin && canEdit && editTarget && (
+            <fieldset disabled={busy} className={styles.fieldset}>
+              <legend>Prescription requirement</legend>
+              <p id="medicine-requirement-help" className={styles.hint}>
+                Record the reviewed classification for this medicine. It sets
+                the minimum requirement for Marketplace listings.
+              </p>
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                <label className={styles.field}>
+                  Catalogue requirement
+                  <select
+                    aria-describedby="medicine-requirement-help"
+                    className={styles.requirementSelect}
+                    value={
+                      prescriptionRequired === null
+                        ? ""
+                        : String(prescriptionRequired)
+                    }
+                    onChange={(event) => {
+                      setPrescriptionRequired(event.target.value === "true");
+                      setRequirementNotice(null);
+                    }}
+                  >
+                    <option value="" disabled>
+                      Choose a requirement
+                    </option>
+                    <option value="true">Prescription required</option>
+                    <option value="false">Prescription not required</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={
+                    busy ||
+                    prescriptionRequired === null ||
+                    prescriptionRequired === editTarget.prescription_required
+                  }
+                  onClick={() => void savePrescriptionRequirement()}
+                >
+                  Save requirement
+                </button>
+              </div>
+              {requirementNotice && (
+                <p
+                  role={requirementNotice.error ? "alert" : "status"}
+                  className={`mt-3 text-xs ${requirementNotice.error ? "text-err" : "text-g700"}`}
+                >
+                  {requirementNotice.message}
+                </p>
+              )}
+            </fieldset>
+          )}
           {formError && (
             <p role="alert" className={styles.formError}>
               <Info size={16} />
