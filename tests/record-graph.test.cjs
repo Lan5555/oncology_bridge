@@ -122,6 +122,7 @@ function componentHarness(mode, response = { success: true }) {
     sonner: { toast: { success() {} } },
     "@/app/hooks/useGraphWireDrag": { useGraphWireDrag: (handlers) => { wireHandlers = handlers; return { draft, cancel() {}, suppressClick: () => false }; } },
     "@/app/lib/graph-wires": wires,
+    "@/app/lib/inventory-intake-messages": compile("../src/app/lib/inventory-intake-messages.ts"),
     "@/app/lib/record-graph": lib,
     "@/app/services/inventory-service/inventory-service": { INVENTORY_SERVICE: { create: (payload) => create("inventory", payload) } },
     "@/app/services/medicine-service/medicine-service": { MEDICINE_SERVICE: { create: (payload) => create("medicine", payload) } },
@@ -192,9 +193,9 @@ test("both graph builders preview and cancel without sending, then confirm throu
 
 test("failed medicine or inventory writes preserve the modal and draft", async () => {
   for (const mode of ["medicine", "inventory"]) {
-    const h = componentHarness(mode, { success: false, message: "Backend rejected this record." });
+    const h = componentHarness(mode, { success: false, status: 403, message: "Missing permission: inventory.manage" });
     h.button(h.render()).props.onClick(); h.preview(h.render()).props.onConfirm(); await flush();
-    assert.match(h.preview(h.render()).props.error, /Backend rejected/); assert.equal(h.refreshes(), 0);
+    assert.match(h.preview(h.render()).props.error, mode === "inventory" ? /Ask your administrator to enable stock access/ : /Missing permission/); assert.equal(h.refreshes(), 0);
     assert.notEqual(node(h.graph, mode === "medicine" ? "generic" : "medicine").value, null);
   }
 });

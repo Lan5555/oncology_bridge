@@ -1,11 +1,21 @@
 import { ArrowRight, Boxes, ShoppingBag } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import InventoryEditDialog, {
   type EditableInventoryBatch,
 } from "@/app/components/InventoryEditDialog";
 import RecordGraph from "@/app/components/RecordGraph";
 import StockListingDialog from "@/app/components/StockListingDialog";
+import {
+  addStockError,
+  inventoryAccessMessage,
+} from "@/app/lib/inventory-intake-messages";
 import {
   linkedMedicineUnavailable,
   MEDICINE_CATALOGUE_CHANGED,
@@ -64,7 +74,12 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
   const [medicineId, setMedicineId] = useState("");
   const [medicines, setMedicines] = useState<IntakeMedicine[]>([]);
   const [medicinesLoading, setMedicinesLoading] = useState(true);
-  const [medicinesError, setMedicinesError] = useState("");
+  const [medicineLoadError, setMedicineLoadError] = useState<{
+    message: string;
+    canRetry: boolean;
+  } | null>(null);
+  const medicinesError = medicineLoadError?.message ?? "";
+  const canReloadMedicines = medicineLoadError?.canRetry ?? true;
   const [medicinePage, setMedicinePage] = useState(0);
   const [moreMedicines, setMoreMedicines] = useState(false);
   const [savingBatch, setSavingBatch] = useState(false);
@@ -84,7 +99,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       setMoreMedicines(false);
     }
     setMedicinesLoading(true);
-    setMedicinesError("");
+    setMedicineLoadError(null);
     const response = await INVENTORY_SERVICE.listIntakeMedicines(page);
     if (request !== medicineRequest.current) return;
     const data = response.success
@@ -92,7 +107,9 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       : null;
     if (data) {
       setIntakeFacilityId(data.facilityId);
-      const rows = data.items.filter((medicine) => !medicineUnavailable(medicine));
+      const rows = data.items.filter(
+        (medicine) => !medicineUnavailable(medicine),
+      );
       setMedicines((current) => {
         const combined = page === 1 ? rows : [...current, ...rows];
         return [
@@ -103,12 +120,15 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       });
       setMedicinePage(page);
       setMoreMedicines(data.hasMore);
-    } else if (response.success) {
-      setMedicinesError(
-        "Stock intake received an incomplete medicine list from the server. Try refreshing the list.",
-      );
     } else {
-      setMedicinesError(response.message || "Medicines could not be loaded.");
+      const access = response.success
+        ? undefined
+        : inventoryAccessMessage(response);
+      setMedicineLoadError({
+        message:
+          access ?? "We couldn’t load your medicine list. Try reloading it.",
+        canRetry: !access,
+      });
     }
     setMedicinesLoading(false);
   }, []);
@@ -256,16 +276,12 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
       facilityId: intakeFacilityId,
     });
     setSavingBatch(false);
-    notifyResult(
-      response,
-      "Batch added to inventory.",
-      "Batch could not be added.",
-    );
-    setIntakeStatus(
-      response.success
-        ? response.message || "Batch added to inventory."
-        : response.message || "Batch could not be added.",
-    );
+    const message = response.success
+      ? "Batch added to inventory."
+      : addStockError(response);
+    if (response.success) toast.success(message);
+    else toast.error(message);
+    setIntakeStatus(message);
     if (response.success) {
       setMedicineId("");
       setBatchNumber("");
@@ -436,7 +452,9 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
             optionsLoading={medicinesLoading}
             optionsError={medicinesError}
             hasMore={moreMedicines}
-            onReloadOptions={() => void loadMedicines(1)}
+            onReloadOptions={
+              canReloadMedicines ? () => void loadMedicines(1) : undefined
+            }
             onLoadMore={() => void loadMedicines(medicinePage + 1)}
             onCreated={() => {
               setIntakeStatus("Batch added from graph.");
@@ -543,7 +561,10 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
           </div>
           <div>
             <label htmlFor="intake-quantity">
-              Quantity{sellingUnit ? ` (${sellingUnit}s)` : ""}
+              Quantity
+              {sellingUnit
+                ? ` (${sellingUnit === "box" ? "boxes" : `${sellingUnit}s`})`
+                : ""}
             </label>
             <input
               className="rounded-lg border border-g200 px-3 py-2.5 text-sm"
@@ -558,43 +579,51 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
           <button
             className="rounded-lg bg-p px-4 py-2.5 text-sm font-semibold text-white hover:bg-pd"
             type="submit"
-            disabled={savingBatch || !intakeFacilityId || !medicineId || !sellingUnit}
+            disabled={
+              savingBatch || !intakeFacilityId || !medicineId || !sellingUnit
+            }
           >
             {savingBatch ? "Adding…" : "Add batch"}
           </button>
           <p id="intake-unit-help" className="col-span-full text-xs text-g500">
-            Count stock in the selected selling unit. For example, 10 boxes
-            means quantity 10 and unit Box. Marketplace listings will use this
-            same unit.
+            Have 10 boxes? Choose Box and enter 10. Marketplace listings use the
+            same selling unit.
           </p>
           <div
             id="intake-medicine-help"
             className="col-span-full text-xs text-g500"
           >
             {medicinesError ? (
-              <p role="alert" className="text-red-600">
+              <p
+                role="alert"
+                className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 leading-5 text-g800"
+              >
                 {medicinesError}
               </p>
             ) : (
               <p>
-                {!medicinesLoading && !medicines.length
-                  ? "No active medicines are available for stock intake at your facility."
-                  : "Select the catalogue entry that matches this batch, including its brand and strength."}
+                {medicinesLoading && !medicines.length
+                  ? "Getting your medicine list…"
+                  : medicines.length
+                    ? "Choose the medicine with the brand and strength shown on this batch."
+                    : "There are no medicines to choose from yet. Add the medicine in the catalogue, then reload this list."}
               </p>
             )}
             <div className="mt-2 flex gap-3">
-              <button
-                type="button"
-                disabled={medicinesLoading || savingBatch}
-                onClick={() => {
-                  setMedicineId("");
-                  void loadMedicines();
-                }}
-                className="font-semibold text-p disabled:opacity-50"
-              >
-                {medicinesLoading ? "Loading…" : "Refresh medicines"}
-              </button>
-              {moreMedicines && (
+              {canReloadMedicines && (
+                <button
+                  type="button"
+                  disabled={medicinesLoading || savingBatch}
+                  onClick={() => {
+                    setMedicineId("");
+                    void loadMedicines();
+                  }}
+                  className="font-semibold text-p disabled:opacity-50"
+                >
+                  {medicinesLoading ? "Loading…" : "Reload medicine list"}
+                </button>
+              )}
+              {canReloadMedicines && moreMedicines && (
                 <button
                   type="button"
                   disabled={medicinesLoading || savingBatch}
@@ -607,8 +636,7 @@ const InventoryPage: React.FC<InventoryPageProps> = () => {
             </div>
           </div>
           <p aria-live="polite" className="col-span-full text-xs text-g500">
-            {intakeStatus ||
-              "Manual entries are saved to the inventory service."}
+            {intakeStatus}
           </p>
         </form>
       </div>

@@ -18,6 +18,8 @@ export default function ApiOptionSelect({
   required = false,
   disabled = false,
   emptyLabel = "Select an option",
+  unavailableLabel = "No options available",
+  reloadLabel = "Retry options",
   helpText,
   emptyMessage = "No choices were returned for this field.",
   className = "mb-3 block text-xs font-semibold text-g600",
@@ -32,6 +34,8 @@ export default function ApiOptionSelect({
   required?: boolean;
   disabled?: boolean;
   emptyLabel?: string;
+  unavailableLabel?: string;
+  reloadLabel?: string;
   helpText?: string;
   emptyMessage?: string;
   className?: string;
@@ -97,7 +101,7 @@ export default function ApiOptionSelect({
           {loading
             ? "Loading options…"
             : !options.length && required
-              ? "No options available"
+              ? unavailableLabel
               : emptyLabel}
         </option>
         {options.map((option) => (
@@ -127,7 +131,7 @@ export default function ApiOptionSelect({
             className="mt-2 text-xs underline"
             onClick={() => setRetry((current) => current + 1)}
           >
-            Retry options
+            {reloadLabel}
           </button>
         )}
       </div>

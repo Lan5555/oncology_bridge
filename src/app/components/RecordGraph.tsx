@@ -12,6 +12,7 @@ import {
   portPoint,
   wireCurve,
 } from "@/app/lib/graph-wires";
+import { addStockError } from "@/app/lib/inventory-intake-messages";
 import {
   evaluateRecordGraph,
   type InventoryGraphPayload,
@@ -374,12 +375,15 @@ export default function RecordGraph({
           ? await MEDICINE_SERVICE.create(review.payload as MedicinePayload)
           : await INVENTORY_SERVICE.create(review.payload);
       if (!response.success)
-        throw new Error(response.message || "The record could not be saved.");
+        throw new Error(
+          mode === "inventory"
+            ? addStockError(response)
+            : response.message || "The medicine could not be saved.",
+        );
       const success =
-        response.message ||
-        (mode === "medicine"
-          ? "Medicine created."
-          : "Batch added to inventory.");
+        mode === "medicine"
+          ? response.message || "Medicine created."
+          : "Batch added to inventory.";
       toast.success(success);
       setMessage(success);
       setReview(null);
@@ -508,7 +512,7 @@ export default function RecordGraph({
                 disabled={optionsLoading}
                 onClick={onReloadOptions}
               >
-                Refresh medicines
+                Reload medicine list
               </button>
             )}
             {hasMore && onLoadMore && (
@@ -627,10 +631,10 @@ export default function RecordGraph({
             </button>
           ))}
         </nav>
-        {!canCreate && (
+        {!canCreate && !optionsLoading && !optionsError && (
           <p className={styles.error}>
-            Your account needs inventory.manage to save stock. You can still
-            explore the graph.
+            Stock entry is unavailable. Ask your administrator to check your
+            facility’s stock access.
           </p>
         )}
         {optionsError && (

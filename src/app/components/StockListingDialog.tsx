@@ -28,8 +28,8 @@ import { MEDICINE_CATALOGUE_CHANGED } from "@/app/lib/medicine-availability";
 import { notifyResult } from "@/app/lib/notifications";
 import { INVENTORY_SERVICE } from "@/app/services/inventory-service/inventory-service";
 import { MARKETPLACE_SERVICE } from "@/app/services/marketplace-service/marketplace-service";
-import styles from "./StockListingDialog.module.css";
 import ApiOptionSelect from "./ApiOptionSelect";
+import styles from "./StockListingDialog.module.css";
 
 export default function StockListingDialog({
   onClose,
@@ -393,6 +393,10 @@ export default function StockListingDialog({
                     required
                     value={category}
                     onChange={setCategory}
+                    emptyLabel="Choose a category"
+                    unavailableLabel="No categories available"
+                    emptyMessage="No marketplace categories are set up yet. Ask your marketplace administrator to add a category, then reload this list."
+                    reloadLabel="Reload categories"
                     className={styles.label}
                     inputClassName={styles.input}
                   />
@@ -656,7 +660,10 @@ export default function StockListingDialog({
                 type="submit"
                 className={styles.primary}
                 disabled={
-                  saving || !selectedStock?.unit || !selectedStock?.storage
+                  saving ||
+                  !category ||
+                  !selectedStock?.unit ||
+                  !selectedStock?.storage
                 }
               >
                 {saving ? (
