@@ -13,6 +13,11 @@ export type MedicinePayload = {
   gtin?: string | null;
 };
 
+export type MedicineUpdatePayload = Partial<Omit<MedicinePayload, "gtin">> & {
+  gtin?: string;
+  prescription_required?: boolean;
+};
+
 class MedicineService extends CoreService {
   async list(params = "", admin = false) {
     return await this.get(`${Routes.MEDICINES}${params ? `?${params}` : ""}`, {
@@ -30,7 +35,7 @@ class MedicineService extends CoreService {
   }
   async update(
     id: string,
-    payload: MedicinePayload | { prescription_required: boolean },
+    payload: MedicineUpdatePayload,
     options: { admin?: boolean } = {},
   ) {
     return await super.update(Routes.MEDICINE_ITEM(id), payload, options);

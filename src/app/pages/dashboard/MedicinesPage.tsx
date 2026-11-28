@@ -34,7 +34,10 @@ import EmptyState from "@/app/components/EmptyState";
 import InputIcon from "@/app/components/InputIcon";
 import { medicineUnavailable } from "@/app/lib/medicine-availability";
 import { notifyResult } from "@/app/lib/notifications";
-import { MEDICINE_SERVICE } from "@/app/services/medicine-service/medicine-service";
+import {
+  MEDICINE_SERVICE,
+  type MedicineUpdatePayload,
+} from "@/app/services/medicine-service/medicine-service";
 import { unwrapArray } from "@/app/services/response-utils";
 import styles from "./MedicinesPage.module.css";
 
@@ -195,17 +198,44 @@ export default function MedicinesPage({
   const updateMedicine = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canEdit || !editTarget || busy || !validateForm()) return;
+    const changes: MedicineUpdatePayload = {};
+    for (const field of Object.keys(
+      requiredFields,
+    ) as (keyof typeof requiredFields)[]) {
+      const previous =
+        field === "brand_name"
+          ? (editTarget.brand_name ?? editTarget.brand)
+          : editTarget[field];
+      if (requiredFields[field] !== (previous ?? "").trim())
+        changes[field] = requiredFields[field];
+    }
+    const nextStrength = strength.trim();
+    if (nextStrength !== (editTarget.strength ?? "").trim())
+      changes.strength = nextStrength || null;
+    const nextGtin = gtin.trim();
+    if (nextGtin !== (editTarget.gtin ?? "").trim()) {
+      if (!nextGtin) {
+        setFormError("Enter a replacement GTIN or keep the current one.");
+        return;
+      }
+      changes.gtin = nextGtin;
+    }
+    if (
+      admin &&
+      prescriptionRequired !== null &&
+      prescriptionRequired !== editTarget.prescription_required
+    )
+      changes.prescription_required = prescriptionRequired;
+    if (!Object.keys(changes).length) {
+      setEditorOpen(false);
+      setNotice("No medicine details changed.");
+      return;
+    }
     setBusy(true);
     setFormError("");
-    const response = await MEDICINE_SERVICE.update(
-      editTarget.id,
-      {
-        ...requiredFields,
-        strength: strength.trim() || null,
-        gtin: gtin.trim() || null,
-      },
-      { admin },
-    );
+    const response = await MEDICINE_SERVICE.update(editTarget.id, changes, {
+      admin,
+    });
     notifyResult(
       response,
       "Medicine updated.",
