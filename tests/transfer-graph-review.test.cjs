@@ -45,6 +45,11 @@ function harness(response = { success: true }) {
     "@/app/lib/transfer-graph": graphLib,
     "@/app/services/transfer-service/transfer-service": { TRANSFER_SERVICE: { create: async (payload) => { calls.push(plain(payload)); return response; } } },
     "./TransferGraph.module.css": { default: {} },
+    "./GraphNodeTools": moduleFrom("../src/app/components/GraphNodeTools.tsx", {
+      react: ReactMock,
+      "@/app/lib/graph-wires": wiresLib,
+      "./TransferGraph.module.css": { default: {} },
+    }),
     "./TransferGraphReview": { default: Review },
   });
   const render = () => { cursor = 0; return TransferGraph({ onSubmitted: () => refreshes++ }); };

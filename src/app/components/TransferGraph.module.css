@@ -215,8 +215,12 @@
   height: 490px;
   overflow: auto;
   background-color: #10151f;
-  background-image: radial-gradient(#344055 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image:
+    radial-gradient(ellipse at 12% 0%, #1b3046 0, transparent 70%),
+    radial-gradient(#344055 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    20px 20px;
 }
 .world {
   position: relative;
@@ -238,6 +242,135 @@
 .selected {
   outline: 2px solid #f5c86b;
   outline-offset: 2px;
+}
+.nodeHint {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 100px;
+  padding: 14px;
+  border: 1px dashed #9baaffb0;
+  border-radius: 10px;
+  background: #273b677a;
+  color: #e0e8ff;
+  opacity: 0.72;
+  pointer-events: none;
+}
+.nodeHint strong,
+.nodeHint small {
+  display: block;
+}
+.nodeHint small {
+  margin-top: 4px;
+  color: #b9c8ec;
+}
+.nodeMenu {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(302px, calc(100vw - 16px));
+  max-height: min(350px, calc(100dvh - 16px));
+  padding: 10px;
+  border: 1px solid #526681;
+  border-radius: 12px;
+  background: #172335;
+  color: #eaf0fb;
+  box-shadow: 0 16px 48px #0008;
+  font-size: 13px;
+}
+.menuLabel {
+  display: grid;
+  gap: 6px;
+  padding: 4px;
+  font-weight: 600;
+}
+.menuLabel input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #526681;
+  border-radius: 7px;
+  background: #101a29;
+  color: #eaf0fb;
+  font-size: 16px;
+}
+.menuChoices {
+  min-height: 0;
+  overflow: auto;
+}
+.menuChoices p {
+  padding: 7px;
+  color: #b8c9dd;
+}
+.menuAction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+.menuAction svg {
+  flex-shrink: 0;
+  color: #a4c6f2;
+}
+.menuAction small {
+  display: block;
+  color: #b8c9dd;
+}
+.menuAction:hover,
+.menuAction:focus-visible {
+  background: #31465f;
+}
+.nodeMenu :is(button, input):focus-visible {
+  outline: 2px solid #a4c6f2;
+  outline-offset: -2px;
+}
+.workflowMap {
+  margin-bottom: 18px;
+}
+.workflowMap strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+  color: #c3d4ed;
+  font-size: 11px;
+}
+.mapSurface {
+  position: relative;
+  height: 74px;
+  border: 1px solid #42526b;
+  border-radius: 7px;
+  background: repeating-linear-gradient(0deg, #141f2f 0 11px, #1b2a40 11px 12px);
+}
+.mapSurface button {
+  position: absolute;
+  z-index: 1;
+  min-width: 10px;
+  height: 12px;
+  border: 1px solid #7bb2db;
+  border-radius: 3px;
+  background: #385879;
+}
+.mapSurface button:is(:hover, :focus-visible, [aria-current]) {
+  z-index: 2;
+  border-color: #f5c86b;
+  background: #805e35;
+}
+.propertyValue > div {
+  padding: 0;
+}
+.propertyValue label {
+  display: flex;
+  align-items: center;
 }
 .editor .nodeHeader {
   width: 100%;

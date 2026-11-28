@@ -16,7 +16,7 @@ const input = (node, index = 1) => ({ node, direction: "input", input: index });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 /** Exercise pointer handlers with deterministic hit testing and React state/ref slots. */
-function harness(graph, zoom = 0.5) {
+function harness(graph, zoom = 0.5, onEmptyDrop) {
   const slots = []; let cursor = 0; const effects = []; let hit = null;
   const commits = []; const notices = []; const listeners = new Map();
   const mockReact = {
@@ -28,11 +28,11 @@ function harness(graph, zoom = 0.5) {
   const { useGraphWireDrag } = moduleFrom("../src/app/hooks/useGraphWireDrag.ts", {
     react: mockReact, "@/app/lib/graph-wires": wireLib, "@/app/lib/transfer-graph": graphLib,
   }, {
-    document: { elementFromPoint: () => hit ? { closest: () => ({ dataset: { graphPort: hit.direction, node: hit.node, input: String(hit.input) } }) } : null },
+    document: { elementFromPoint: () => hit === "canvas" ? { closest: () => null } : hit ? { closest: (selector) => selector === "[data-graph-port]" ? { dataset: { graphPort: hit.direction, node: hit.node, input: String(hit.input) } } : null } : null },
     window: { addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: (name) => listeners.delete(name) },
     performance: { now: () => 1000 },
   });
-  const render = () => { cursor = 0; effects.length = 0; const api = useGraphWireDrag({ graph, world, zoom, disabled: false, commit: (...args) => commits.push(args), announce: (message) => notices.push(message) }); effects.forEach((effect) => effect()); return api; };
+  const render = () => { cursor = 0; effects.length = 0; const api = useGraphWireDrag({ graph, world, zoom, disabled: false, commit: (...args) => commits.push(args), announce: (message) => notices.push(message), onEmptyDrop }); effects.forEach((effect) => effect()); return api; };
   const event = (x, y) => ({ button: 0, pointerId: 1, clientX: x, clientY: y, stopPropagation() {}, currentTarget: { setPointerCapture() {} } });
   return { render, event, commits, notices, listeners, target: (port) => { hit = port; } };
 }
@@ -59,6 +59,26 @@ test("rewiring supplies the original edge for atomic replacement", () => {
   assert.deepEqual(plain(h.commits[0][0]), { from: "number", to: "other", input: 1 });
   assert.equal(h.commits[0][1], original);
   assert.equal(g.edges[0], original);
+});
+
+test("dropping a new wire on open canvas offers a node without committing or rerouting a wire", () => {
+  const g = graph();
+  const existing = { from: "number", to: "quantity", input: 1 };
+  g.edges.push(existing);
+  const drops = [];
+  const h = harness(g, 0.5, (...args) => { drops.push(args); return true; });
+  const api = h.render();
+  api.start(h.event(40, 80), output("number"));
+  h.target("canvas");
+  api.track(h.event(220, 140));
+  assert.equal(h.render().draft.emptyCanvas, true);
+  api.finish(h.event(220, 140));
+  assert.deepEqual(plain(drops[0]), [output("number"), { x: 400, y: 200 }, { x: 220, y: 140 }]);
+  api.start(h.event(40, 80), output("number"), existing);
+  api.finish(h.event(220, 140));
+  assert.equal(drops.length, 1);
+  assert.equal(h.commits.length, 0);
+  assert.deepEqual(g.edges, [existing]);
 });
 
 test("invalid types and empty drops never commit or remove existing connections", () => {

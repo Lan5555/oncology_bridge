@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { useGraphWireDrag } from "@/app/hooks/useGraphWireDrag";
 import {
   edgeBetweenPorts,
+  edgeToNewNode,
   GRAPH_NODE_WIDTH,
+  type GraphPoint,
   type GraphPort,
   portPoint,
   wireCurve,
@@ -29,6 +31,12 @@ import {
   MEDICINE_SERVICE,
   type MedicinePayload,
 } from "@/app/services/medicine-service/medicine-service";
+import {
+  GraphNodeHint,
+  GraphNodeMenu,
+  GraphWorkflowMap,
+  useGraphNodeTools,
+} from "./GraphNodeTools";
 import styles from "./TransferGraph.module.css";
 
 type Props = {
@@ -150,7 +158,8 @@ export default function RecordGraph({
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const world = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLElement>(null);
+  const propertyName = useRef<HTMLInputElement>(null);
   const [zoom, setZoom] = useState(0.75);
   const move = useRef<{
     id: string;
@@ -166,6 +175,18 @@ export default function RecordGraph({
     !!checked.payload && canCreate && !optionsLoading && !optionsError;
   const inspected = graph.nodes.find((node) => node.id === selected);
   const locked = saving || !!review;
+  const nodeTools = useGraphNodeTools({
+    options: RECORD_PALETTES[mode].map((kind) => ({
+      ...RECORD_NODES[kind],
+      kind,
+      singleton: kind === "medicineCreate" || kind === "inventoryCreate",
+    })),
+    nodes: graph.nodes,
+    world,
+    canvas,
+    zoom,
+    disabled: locked,
+  });
   const validateWire = (edge: GraphEdge, original?: GraphEdge) =>
     recordConnectionError(graph, edge, original);
   const commit = (edge: GraphEdge, original?: GraphEdge) => {
@@ -198,6 +219,7 @@ export default function RecordGraph({
     commit,
     announce: setMessage,
     validate: validateWire,
+    onEmptyDrop: nodeTools.openDrop,
   });
   const updateNode = (
     id: string,
@@ -212,7 +234,12 @@ export default function RecordGraph({
     }));
     setError("");
   };
-  const addNode = (nodeKind: RecordNodeKind) => {
+  const addNode = (
+    nodeKind: RecordNodeKind,
+    position?: GraphPoint,
+    anchor?: GraphPort,
+    input?: number,
+  ) => {
     if (locked) return;
     if (
       ["medicineCreate", "inventoryCreate"].includes(nodeKind) &&
@@ -227,11 +254,28 @@ export default function RecordGraph({
       id,
       kind: nodeKind,
       label: RECORD_NODES[nodeKind].label,
-      x: 40 + (index % 3) * 340,
-      y: 50 + Math.floor(index / 3) * 430,
+      x: position?.x ?? 40 + (index % 3) * 340,
+      y: position?.y ?? 50 + Math.floor(index / 3) * 430,
       value: nodeKind === "boolean" ? false : null,
     };
-    setGraph((current) => ({ ...current, nodes: [...current.nodes, next] }));
+    const edge = anchor ? edgeToNewNode(anchor, id, input) : null;
+    const nextGraph = { ...graph, nodes: [...graph.nodes, next] };
+    if (edge) {
+      const issue = recordConnectionError(nextGraph, edge);
+      if (issue) {
+        setMessage(issue);
+        return;
+      }
+      nextGraph.edges = [
+        ...graph.edges.filter(
+          (link) => link.to !== edge.to || link.input !== edge.input,
+        ),
+        edge,
+      ];
+      setConnecting(null);
+      setMessage(`Added and connected ${next.label}.`);
+    }
+    setGraph(nextGraph);
     setSelected(id);
     setError("");
     window.requestAnimationFrame(() =>
@@ -363,6 +407,158 @@ export default function RecordGraph({
     ...graph.nodes.map((node) => node.x + GRAPH_NODE_WIDTH + 100),
   );
   const height = Math.max(650, ...graph.nodes.map((node) => node.y + 500));
+  const draft = wires.draft;
+  const hint =
+    draft?.moved && draft.emptyCanvas && !draft.target && !draft.original
+      ? nodeTools.choices(draft.anchor)[0]
+      : undefined;
+  const renderNodeValue = (node: RecordGraphData["nodes"][number]) => {
+    const definition = RECORD_NODES[node.kind];
+    const value = values.get(node.id);
+    const final = definition.output === null;
+    return (
+      <div className={styles.nodeValue}>
+        {node.kind === "text" ||
+        node.kind === "number" ||
+        node.kind === "date" ? (
+          <input
+            aria-label={`${node.label} value`}
+            type={
+              node.kind === "text"
+                ? "text"
+                : node.kind === "date"
+                  ? "date"
+                  : "number"
+            }
+            step={node.kind === "number" ? "any" : undefined}
+            min={
+              node.kind === "date"
+                ? new Date().toISOString().slice(0, 10)
+                : undefined
+            }
+            value={node.value == null ? "" : String(node.value)}
+            onChange={(event) =>
+              updateNode(node.id, {
+                value:
+                  node.kind === "number"
+                    ? event.target.value === ""
+                      ? null
+                      : Number(event.target.value)
+                    : event.target.value,
+              })
+            }
+          />
+        ) : node.kind === "boolean" ? (
+          <label>
+            <input
+              type="checkbox"
+              aria-label={`${node.label} value`}
+              checked={node.value === true}
+              onChange={(event) =>
+                updateNode(node.id, {
+                  value: event.target.checked,
+                })
+              }
+            />
+            {String(node.value === true)}
+          </label>
+        ) : node.kind === "unit" ? (
+          <select
+            aria-label="Selling unit"
+            value={String(node.value ?? "")}
+            onChange={(event) =>
+              updateNode(node.id, {
+                value: event.target.value,
+              })
+            }
+          >
+            <option value="">Select a unit</option>
+            {["vial", "pack", "bottle", "box"].map((unit) => (
+              <option key={unit}>{unit}</option>
+            ))}
+          </select>
+        ) : node.kind === "medicine" ? (
+          <>
+            <select
+              aria-label="Catalog medicine"
+              disabled={optionsLoading}
+              value={
+                medicines.some((item) => item.id === node.value)
+                  ? String(node.value)
+                  : ""
+              }
+              onChange={(event) =>
+                updateNode(node.id, {
+                  value: event.target.value,
+                })
+              }
+            >
+              <option value="">
+                {optionsLoading ? "Loading medicines…" : "Select a medicine"}
+              </option>
+              {medicines.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            {onReloadOptions && (
+              <button
+                type="button"
+                disabled={optionsLoading}
+                onClick={onReloadOptions}
+              >
+                Refresh medicines
+              </button>
+            )}
+            {hasMore && onLoadMore && (
+              <button
+                type="button"
+                disabled={optionsLoading}
+                onClick={onLoadMore}
+              >
+                Load more medicines
+              </button>
+            )}
+          </>
+        ) : final ? (
+          <>
+            <strong>
+              {ready ? "Ready for review" : "Complete required connections"}
+            </strong>
+            <button
+              type="button"
+              className={styles.send}
+              disabled={!ready}
+              onClick={preview}
+            >
+              Review {mode === "medicine" ? "medicine" : "inventory intake"}
+            </button>
+            <small>Preview first. Confirm in the final modal to save.</small>
+          </>
+        ) : (
+          <>
+            <output>{recordValueLabel(value)}</output>
+            {definition.inputs.map((port, index) => {
+              const edge = graph.edges.find(
+                (link) => link.to === node.id && link.input === index,
+              );
+              return (
+                <small key={port.name}>
+                  {port.name}:{" "}
+                  {edge
+                    ? recordValueLabel(values.get(edge.from))
+                    : port.optional
+                      ? "Optional"
+                      : "Not connected"}
+                </small>
+              );
+            })}
+          </>
+        )}
+      </div>
+    );
+  };
   return (
     <section className={styles.editor} aria-label={`${mode} graph builder`}>
       <fieldset className={styles.controls} disabled={locked}>
@@ -393,6 +589,13 @@ export default function RecordGraph({
             </select>
             <button type="button" onClick={() => addNode(kind)}>
               + Add node
+            </button>
+            <button
+              type="button"
+              onClick={nodeTools.openPalette}
+              aria-haspopup="dialog"
+            >
+              Browse nodes
             </button>
             <button
               type="button"
@@ -439,8 +642,8 @@ export default function RecordGraph({
           <div className={styles.canvasColumn}>
             <div className={styles.canvasTools}>
               <span>
-                Drag ports to connect · Click ports for keyboard access · Escape
-                cancels
+                Right-click to add nodes · Drag a wire into open space for
+                suggestions
               </span>
               <div className={styles.tools}>
                 <button
@@ -471,12 +674,14 @@ export default function RecordGraph({
                 </button>
               </div>
             </div>
-            <div
+            <section
               className={styles.canvas}
               ref={canvas}
+              aria-label="Graph canvas"
               onPointerMove={wires.track}
               onPointerUp={wires.finish}
               onPointerCancel={wires.cancel}
+              onContextMenu={nodeTools.openContext}
             >
               {!graph.nodes.length && (
                 <div className={styles.empty}>
@@ -586,13 +791,22 @@ export default function RecordGraph({
                         );
                       })()}
                   </svg>
+                  {draft && hint && (
+                    <GraphNodeHint
+                      point={draft.point}
+                      anchor={draft.anchor}
+                      choice={hint}
+                      width={width}
+                      height={height}
+                    />
+                  )}
                   {graph.nodes.map((node) => {
                     const definition = RECORD_NODES[node.kind];
-                    const value = values.get(node.id);
                     const final = definition.output === null;
                     return (
                       <article
                         key={node.id}
+                        data-graph-node={node.id}
                         className={`${styles.node} ${selected === node.id ? styles.selected : ""}`}
                         style={{
                           left: node.x,
@@ -764,167 +978,13 @@ export default function RecordGraph({
                             </button>
                           )}
                         </div>
-                        <div className={styles.nodeValue}>
-                          {node.kind === "text" ||
-                          node.kind === "number" ||
-                          node.kind === "date" ? (
-                            <input
-                              aria-label={`${node.label} value`}
-                              type={
-                                node.kind === "text"
-                                  ? "text"
-                                  : node.kind === "date"
-                                    ? "date"
-                                    : "number"
-                              }
-                              step={node.kind === "number" ? "any" : undefined}
-                              min={
-                                node.kind === "date"
-                                  ? new Date().toISOString().slice(0, 10)
-                                  : undefined
-                              }
-                              value={
-                                node.value == null ? "" : String(node.value)
-                              }
-                              onChange={(event) =>
-                                updateNode(node.id, {
-                                  value:
-                                    node.kind === "number"
-                                      ? event.target.value === ""
-                                        ? null
-                                        : Number(event.target.value)
-                                      : event.target.value,
-                                })
-                              }
-                            />
-                          ) : node.kind === "boolean" ? (
-                            <label>
-                              <input
-                                type="checkbox"
-                                aria-label={`${node.label} value`}
-                                checked={node.value === true}
-                                onChange={(event) =>
-                                  updateNode(node.id, {
-                                    value: event.target.checked,
-                                  })
-                                }
-                              />
-                              {String(node.value === true)}
-                            </label>
-                          ) : node.kind === "unit" ? (
-                            <select
-                              aria-label="Selling unit"
-                              value={String(node.value ?? "")}
-                              onChange={(event) =>
-                                updateNode(node.id, {
-                                  value: event.target.value,
-                                })
-                              }
-                            >
-                              <option value="">Select a unit</option>
-                              {["vial", "pack", "bottle", "box"].map((unit) => (
-                                <option key={unit}>{unit}</option>
-                              ))}
-                            </select>
-                          ) : node.kind === "medicine" ? (
-                            <>
-                              <select
-                                aria-label="Catalog medicine"
-                                disabled={optionsLoading}
-                                value={
-                                  medicines.some(
-                                    (item) => item.id === node.value,
-                                  )
-                                    ? String(node.value)
-                                    : ""
-                                }
-                                onChange={(event) =>
-                                  updateNode(node.id, {
-                                    value: event.target.value,
-                                  })
-                                }
-                              >
-                                <option value="">
-                                  {optionsLoading
-                                    ? "Loading medicines…"
-                                    : "Select a medicine"}
-                                </option>
-                                {medicines.map((item) => (
-                                  <option key={item.id} value={item.id}>
-                                    {item.name}
-                                  </option>
-                                ))}
-                              </select>
-                              {onReloadOptions && (
-                                <button
-                                  type="button"
-                                  disabled={optionsLoading}
-                                  onClick={onReloadOptions}
-                                >
-                                  Refresh medicines
-                                </button>
-                              )}
-                              {hasMore && onLoadMore && (
-                                <button
-                                  type="button"
-                                  disabled={optionsLoading}
-                                  onClick={onLoadMore}
-                                >
-                                  Load more medicines
-                                </button>
-                              )}
-                            </>
-                          ) : final ? (
-                            <>
-                              <strong>
-                                {ready
-                                  ? "Ready for review"
-                                  : "Complete required connections"}
-                              </strong>
-                              <button
-                                type="button"
-                                className={styles.send}
-                                disabled={!ready}
-                                onClick={preview}
-                              >
-                                Review{" "}
-                                {mode === "medicine"
-                                  ? "medicine"
-                                  : "inventory intake"}
-                              </button>
-                              <small>
-                                Preview first. Confirm in the final modal to
-                                save.
-                              </small>
-                            </>
-                          ) : (
-                            <>
-                              <output>{recordValueLabel(value)}</output>
-                              {definition.inputs.map((port, index) => {
-                                const edge = graph.edges.find(
-                                  (link) =>
-                                    link.to === node.id && link.input === index,
-                                );
-                                return (
-                                  <small key={port.name}>
-                                    {port.name}:{" "}
-                                    {edge
-                                      ? recordValueLabel(values.get(edge.from))
-                                      : port.optional
-                                        ? "Optional"
-                                        : "Not connected"}
-                                  </small>
-                                );
-                              })}
-                            </>
-                          )}
-                        </div>
+                        {renderNodeValue(node)}
                       </article>
                     );
                   })}
                 </div>
               </div>
-            </div>
+            </section>
             <div className={styles.statusBar}>
               <span>
                 {graph.nodes.length} nodes · {graph.edges.length} wires
@@ -932,13 +992,27 @@ export default function RecordGraph({
               <span>Source variables → processing → review</span>
             </div>
           </div>
-          <aside className={styles.inspector} aria-label="Graph node details">
-            <h3>Node details</h3>
+          <aside className={styles.inspector} aria-label="Node properties">
+            <GraphWorkflowMap
+              nodes={graph.nodes}
+              selected={selected}
+              onSelect={(id) => {
+                const node = graph.nodes.find((item) => item.id === id);
+                if (!node) return;
+                setSelected(id);
+                canvas.current?.scrollTo({
+                  left: node.x * zoom - 30,
+                  top: node.y * zoom - 30,
+                });
+              }}
+            />
+            <h3>Node properties</h3>
             {inspected ? (
               <>
                 <label>
                   Node name
                   <input
+                    ref={propertyName}
                     value={inspected.label}
                     maxLength={60}
                     onChange={(event) =>
@@ -946,6 +1020,12 @@ export default function RecordGraph({
                     }
                   />
                 </label>
+                {RECORD_NODES[inspected.kind].inputs.length === 0 && (
+                  <div className={styles.propertyValue}>
+                    <h4>Value</h4>
+                    {renderNodeValue(inspected)}
+                  </div>
+                )}
                 <p>
                   Current output: {recordValueLabel(values.get(inspected.id))}
                 </p>
@@ -1042,6 +1122,20 @@ export default function RecordGraph({
           )}
         </output>
       </fieldset>
+      {nodeTools.menu && (
+        <GraphNodeMenu
+          menu={nodeTools.menu}
+          choices={nodeTools.choices(nodeTools.menu.anchor)}
+          onClose={nodeTools.close}
+          onAdd={(choice, position, anchor) =>
+            addNode(choice.kind, position, anchor, choice.input)
+          }
+          onEdit={(id) => {
+            setSelected(id);
+            window.requestAnimationFrame(() => propertyName.current?.focus());
+          }}
+        />
+      )}
       {review && (
         <ReviewDialog
           review={review}

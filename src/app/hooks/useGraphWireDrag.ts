@@ -7,7 +7,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { edgeBetweenPorts, type GraphPort } from "@/app/lib/graph-wires";
+import {
+  edgeBetweenPorts,
+  type GraphPoint,
+  type GraphPort,
+} from "@/app/lib/graph-wires";
 import {
   connectionError,
   type GraphEdge,
@@ -19,6 +23,7 @@ type WireDrag = {
   original?: GraphEdge;
   point: { x: number; y: number };
   target: GraphPort | null;
+  emptyCanvas: boolean;
   error: string | null;
   moved: boolean;
   pointerId: number;
@@ -34,6 +39,7 @@ export function useGraphWireDrag({
   commit,
   announce,
   validate,
+  onEmptyDrop,
 }: {
   graph: { nodes: { id: string }[]; edges: GraphEdge[] };
   world: RefObject<HTMLDivElement | null>;
@@ -42,6 +48,11 @@ export function useGraphWireDrag({
   commit: (edge: GraphEdge, original?: GraphEdge) => void;
   announce: (message: string) => void;
   validate?: (edge: GraphEdge, original?: GraphEdge) => string | null;
+  onEmptyDrop?: (
+    anchor: GraphPort,
+    point: GraphPoint,
+    client: GraphPoint,
+  ) => boolean;
 }) {
   const [draft, setDraft] = useState<WireDrag | null>(null);
   const session = useRef<WireDrag | null>(null);
@@ -82,6 +93,7 @@ export function useGraphWireDrag({
       original,
       point: localPoint(event.clientX, event.clientY),
       target: null,
+      emptyCanvas: false,
       error: null,
       moved: false,
       pointerId: event.pointerId,
@@ -94,9 +106,8 @@ export function useGraphWireDrag({
   const track = (event: ReactPointerEvent<Element>) => {
     const current = session.current;
     if (!current || current.pointerId !== event.pointerId) return null;
-    const element = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>("[data-graph-port]");
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    const element = hit?.closest<HTMLElement>("[data-graph-port]");
     const target: GraphPort | null =
       element && world.current?.contains(element)
         ? {
@@ -128,6 +139,10 @@ export function useGraphWireDrag({
           event.clientY - current.startY,
         ) > 4,
       target,
+      emptyCanvas:
+        !!hit &&
+        !!world.current?.contains(hit) &&
+        !hit.closest("[data-graph-node]"),
       error,
     };
     session.current = next;
@@ -144,6 +159,17 @@ export function useGraphWireDrag({
       ? edgeBetweenPorts(current.anchor, current.target)
       : null;
     if (edge && !current.error && !disabled) commit(edge, current.original);
+    else if (
+      !disabled &&
+      !current.original &&
+      !current.target &&
+      current.emptyCanvas &&
+      onEmptyDrop?.(current.anchor, current.point, {
+        x: event.clientX,
+        y: event.clientY,
+      })
+    )
+      return;
     else
       announce(
         current.error || "Drop on a matching port. Existing connections kept.",

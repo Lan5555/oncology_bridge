@@ -68,7 +68,7 @@ export default function AppToaster() {
   }, []);
   return (
     <ToastLayer active={toasts.length > 0}>
-      <Toaster richColors closeButton theme={theme} duration={4500} />
+      <Toaster richColors closeButton theme={theme} duration={8000} />
     </ToastLayer>
   );
 }

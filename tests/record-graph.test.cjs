@@ -85,8 +85,8 @@ test("typed wires, cycles, duplicate inputs, duplicate final nodes and wrong wor
   assert.equal(validate("medicine", inventoryGraph()).payload, null);
 });
 
-function compile(file, dependencies = {}) {
-  const moduleScope = { exports: {}, require: (id) => id in dependencies ? dependencies[id] : require(id) };
+function compile(file, dependencies = {}, globals = {}) {
+  const moduleScope = { exports: {}, require: (id) => id in dependencies ? dependencies[id] : require(id), ...globals };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, file), "utf8"), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText, moduleScope);
   return moduleScope.exports;
 }
@@ -108,22 +108,76 @@ function componentHarness(mode, response = { success: true }) {
   };
   const props = { mode, medicines: [{ id: "med-a", name: "Medicine A" }], facilityId: "facility-a", canCreate: true, onCreated: () => refreshes++ };
   const create = async (service, payload) => { calls.push({ service, payload: plain(payload) }); return response; };
+  const wires = compile("../src/app/lib/graph-wires.ts");
+  class CanvasTarget {
+    constructor(nodeId) { this.nodeId = nodeId; }
+    getBoundingClientRect() { return { left: 10, top: 10, width: 200, height: 200 }; }
+    closest(selector) { return selector === "[data-graph-node]" && this.nodeId ? { dataset: { graphNode: this.nodeId } } : null; }
+  }
+  const nodeTools = compile("../src/app/components/GraphNodeTools.tsx", { react, "@/app/lib/graph-wires": wires, "./TransferGraph.module.css": { default: {} } }, { Element: CanvasTarget });
+  let wireHandlers;
+  let draft = null;
   const { default: Component } = compile("../src/app/components/RecordGraph.tsx", {
     react,
     sonner: { toast: { success() {} } },
-    "@/app/hooks/useGraphWireDrag": { useGraphWireDrag: () => ({ draft: null, cancel() {}, suppressClick: () => false }) },
-    "@/app/lib/graph-wires": compile("../src/app/lib/graph-wires.ts"),
+    "@/app/hooks/useGraphWireDrag": { useGraphWireDrag: (handlers) => { wireHandlers = handlers; return { draft, cancel() {}, suppressClick: () => false }; } },
+    "@/app/lib/graph-wires": wires,
     "@/app/lib/record-graph": lib,
     "@/app/services/inventory-service/inventory-service": { INVENTORY_SERVICE: { create: (payload) => create("inventory", payload) } },
     "@/app/services/medicine-service/medicine-service": { MEDICINE_SERVICE: { create: (payload) => create("medicine", payload) } },
     "./TransferGraph.module.css": { default: {} },
-  });
+    "./GraphNodeTools": nodeTools,
+  }, { crypto: { randomUUID: () => "new-node" }, window: { requestAnimationFrame() {} } });
   const render = () => { cursor = 0; return Component(props); };
   const preview = (tree) => walk(tree, (element) => typeof element.type === "function" && element.type.name === "ReviewDialog");
   const button = (tree) => walk(tree, (element) => element.type === "button" && text(element.props.children) === (mode === "medicine" ? "Review medicine" : "Review inventory intake"));
-  return { graph, props, calls, render, preview, button, refreshes: () => refreshes };
+  return { graph, props, calls, render, preview, button, refreshes: () => refreshes,
+    getGraph: () => slots[0],
+    setDraft: (value) => { draft = value; },
+    drop: (...args) => wireHandlers.onEmptyDrop(...args),
+    nodeTools,
+    CanvasTarget,
+  };
 }
 const flush = () => new Promise(setImmediate);
+
+test("right-click offers node actions and exposes the selected node's properties", () => {
+  const h = componentHarness("inventory");
+  const tree = h.render();
+  const canvas = walk(tree, (element) => element.props?.["aria-label"] === "Graph canvas");
+  const world = walk(canvas, (element) => element.type === "div" && element.props?.style?.transform);
+  world.props.ref.current = new h.CanvasTarget();
+  let handled = false;
+  canvas.props.onContextMenu({ target: new h.CanvasTarget("amount"), clientX: 120, clientY: 140, preventDefault: () => { handled = true; } });
+  assert.equal(handled, true);
+  const menu = walk(h.render(), (element) => element.type === h.nodeTools.GraphNodeMenu);
+  assert.equal(menu.props.menu.nodeId, "amount");
+  assert.equal(menu.props.choices.some((choice) => choice.kind === "inventoryCreate"), false);
+  menu.props.onEdit("amount");
+  const inspector = walk(h.render(), (element) => element.type === "aside" && element.props["aria-label"] === "Node properties");
+  assert.ok(walk(inspector, (element) => element.type === "input" && element.props.type === "number"));
+});
+
+test("an open-space wire suggests a node and adds it only after selection; its value is editable in properties", () => {
+  const h = componentHarness("inventory");
+  const anchor = { node: "stock", direction: "input", input: 1 };
+  const point = { x: 540, y: 220 };
+  h.setDraft({ anchor, point, target: null, moved: true, emptyCanvas: true });
+  const hint = walk(h.render(), (element) => element.type === h.nodeTools.GraphNodeHint);
+  assert.equal(hint.props.choice.kind, "number");
+  assert.equal(h.drop(anchor, point, point), true);
+  assert.equal(h.getGraph().nodes.length, h.graph.nodes.length);
+  const menu = walk(h.render(), (element) => element.type === h.nodeTools.GraphNodeMenu);
+  const choice = menu.props.choices.find((item) => item.kind === "number");
+  menu.props.onAdd(choice, { x: 200, y: 150 }, anchor);
+  assert.deepEqual(plain(h.getGraph().edges.filter((edge) => edge.to === "stock" && edge.input === 1)), [
+    { from: "new-node", to: "stock", input: 1 },
+  ]);
+  const inspector = walk(h.render(), (element) => element.type === "aside" && element.props["aria-label"] === "Node properties");
+  const value = walk(inspector, (element) => element.type === "input" && element.props.type === "number");
+  value.props.onChange({ target: { value: "8" } });
+  assert.equal(node(h.getGraph(), "new-node").value, 8);
+});
 
 test("both graph builders preview and cancel without sending, then confirm through their existing service once", async () => {
   for (const mode of ["medicine", "inventory"]) {

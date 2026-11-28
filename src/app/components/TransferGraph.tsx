@@ -9,7 +9,9 @@ import {
 } from "@/app/hooks/useTransferRequestOptions";
 import {
   edgeBetweenPorts,
+  edgeToNewNode,
   GRAPH_NODE_WIDTH,
+  type GraphPoint,
   type GraphPort,
   portPoint,
   wireCurve,
@@ -29,6 +31,12 @@ import {
   validateTransferGraph,
 } from "@/app/lib/transfer-graph";
 import { TRANSFER_SERVICE } from "@/app/services/transfer-service/transfer-service";
+import {
+  GraphNodeHint,
+  GraphNodeMenu,
+  GraphWorkflowMap,
+  useGraphNodeTools,
+} from "./GraphNodeTools";
 import styles from "./TransferGraph.module.css";
 import TransferGraphReview, {
   type TransferReview,
@@ -36,6 +44,18 @@ import TransferGraphReview, {
 
 const WIDTH = GRAPH_NODE_WIDTH;
 const singletons: NodeKind[] = ["batch", "recipient", "request"];
+const transferNodeOptions = (Object.keys(NODE_DEFINITIONS) as NodeKind[]).map(
+  (kind) => ({
+    kind,
+    label: NODE_DEFINITIONS[kind].label,
+    output: kind === "request" ? null : NODE_DEFINITIONS[kind].output,
+    inputs: NODE_DEFINITIONS[kind].inputs.map((type, index) => ({
+      type,
+      name: inputLabel(kind, index),
+    })),
+    singleton: singletons.includes(kind),
+  }),
+);
 const NODE_HELP: Partial<Record<NodeKind, string>> = {
   boolean:
     "Toggle true or false. Connect to AND, OR, NOT or the request's Condition input.",
@@ -91,7 +111,8 @@ export default function TransferGraph({
   const submitting = useRef(false);
   const [kind, setKind] = useState<NodeKind>("batch");
   const [zoom, setZoom] = useState(0.75);
-  const canvas = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLElement>(null);
+  const propertyName = useRef<HTMLInputElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const [selectedWire, setSelectedWire] = useState<GraphEdge | null>(null);
   const drag = useRef<{
@@ -119,6 +140,14 @@ export default function TransferGraph({
     !options.recipientLoading &&
     !options.recipientError;
   const inspected = graph.nodes.find((node) => node.id === selectedNode);
+  const nodeTools = useGraphNodeTools({
+    options: transferNodeOptions,
+    nodes: graph.nodes,
+    world,
+    canvas,
+    zoom,
+    disabled: saving || !!review,
+  });
   const updateNode = (id: string, patch: Partial<GraphNode>) => {
     if (submitting.current || review) return;
     setSubmitError("");
@@ -171,6 +200,7 @@ export default function TransferGraph({
     disabled: saving || !!review,
     commit: commitConnection,
     announce: setMessage,
+    onEmptyDrop: nodeTools.openDrop,
   });
   const connect = (to: string, input: number) => {
     if (submitting.current) return;
@@ -181,8 +211,13 @@ export default function TransferGraph({
     }
     commitConnection({ from: connecting, to, input });
   };
-  const addNode = (nodeKind: NodeKind = kind) => {
-    if (submitting.current) return;
+  const addNode = (
+    nodeKind: NodeKind = kind,
+    position?: GraphPoint,
+    anchor?: GraphPort,
+    input?: number,
+  ) => {
+    if (submitting.current || review) return;
     const existing = graph.nodes.find((node) => node.kind === nodeKind);
     if (singletons.includes(nodeKind) && existing) {
       setSelectedNode(existing.id);
@@ -197,8 +232,8 @@ export default function TransferGraph({
       id,
       kind: nodeKind,
       label: NODE_DEFINITIONS[nodeKind].label,
-      x: 40 + (index % 3) * 330,
-      y: 60 + Math.floor(index / 3) * 380,
+      x: position?.x ?? 40 + (index % 3) * 330,
+      y: position?.y ?? 60 + Math.floor(index / 3) * 380,
       value:
         nodeKind === "boolean"
           ? false
@@ -208,9 +243,26 @@ export default function TransferGraph({
               ? ""
               : null,
     };
-    setGraph((current) => ({ ...current, nodes: [...current.nodes, next] }));
+    const edge = anchor ? edgeToNewNode(anchor, id, input) : null;
+    const nextGraph = { ...graph, nodes: [...graph.nodes, next] };
+    if (edge) {
+      const issue = connectionError(nextGraph.nodes, nextGraph.edges, edge);
+      if (issue) {
+        setMessage(issue);
+        return;
+      }
+      nextGraph.edges = [
+        ...graph.edges.filter(
+          (link) => link.to !== edge.to || link.input !== edge.input,
+        ),
+        edge,
+      ];
+      setConnecting(null);
+      setMessage(`Added and connected ${next.label}.`);
+    }
+    setGraph(nextGraph);
     setSelectedNode(id);
-    setSelectedWire(null);
+    setSelectedWire(edge);
     setSubmitError("");
     window.requestAnimationFrame(() =>
       canvas.current?.scrollTo({
@@ -342,6 +394,11 @@ export default function TransferGraph({
     ...graph.nodes.map((node) => node.x + WIDTH + 100),
   );
   const worldHeight = Math.max(680, ...graph.nodes.map((node) => node.y + 500));
+  const draft = wires.draft;
+  const hint =
+    draft?.moved && draft.emptyCanvas && !draft.target && !draft.original
+      ? nodeTools.choices(draft.anchor)[0]
+      : undefined;
   const displayNodeValue = (node: GraphNode) =>
     node.kind === "batch"
       ? (selectedStock?.name ?? "Select a batch")
@@ -371,6 +428,237 @@ export default function TransferGraph({
         : "compatible";
   };
 
+  const renderNodeValue = (node: GraphNode) => {
+    const definition = NODE_DEFINITIONS[node.kind];
+    const value = values.get(node.id);
+    const recipientConnected = graph.edges.some(
+      (edge) =>
+        edge.from === batchNode?.id && edge.to === node.id && edge.input === 0,
+    );
+    return (
+      <div className={styles.nodeValue}>
+        {!["request", "recipient", "quantity"].includes(node.kind) &&
+          definition.inputs.map((type, input) => {
+            const edge = graph.edges.find(
+              (link) => link.to === node.id && link.input === input,
+            );
+            return (
+              <div
+                key={inputLabel(node.kind, input)}
+                className={styles.inputReadout}
+              >
+                <span>
+                  {inputLabel(node.kind, input)} ? {type}
+                </span>
+                <output>
+                  {edge ? valueLabel(values.get(edge.from)) : "Not connected"}
+                </output>
+              </div>
+            );
+          })}
+        {node.kind === "batch" ? (
+          <>
+            <select
+              aria-label="Medicine and batch"
+              value={stockId}
+              disabled={options.stockLoading}
+              onChange={(event) =>
+                updateNode(node.id, {
+                  value: event.target.value || null,
+                })
+              }
+            >
+              <option value="">
+                {options.stockLoading
+                  ? "Loading stock…"
+                  : "Select a medicine batch"}
+              </option>
+              {options.stock.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} · {item.batch} · {item.quantity}{" "}
+                  {item.unit ?? "units (unrecorded)"} · expires{" "}
+                  {item.expiry.slice(0, 10)}
+                </option>
+              ))}
+            </select>
+            {selectedStock && (
+              <small>
+                Available: {selectedStock.quantity}{" "}
+                {selectedStock.unit ?? "units (unit unrecorded)"}
+                <br />
+                Batch: {selectedStock.batch}
+                <br />
+                Expires: {selectedStock.expiry.slice(0, 10)}
+              </small>
+            )}
+            {options.stockError && <p role="alert">{options.stockError}</p>}
+            {!options.stockLoading &&
+              !options.stockError &&
+              !options.stock.length && (
+                <small>
+                  No available, unexpired stock on this page. Review inventory
+                  or load more stock.
+                </small>
+              )}
+            <button
+              type="button"
+              disabled={options.stockLoading}
+              onClick={() => void options.loadStock(1)}
+            >
+              Refresh stock
+            </button>
+            {options.hasMore && (
+              <button
+                type="button"
+                disabled={options.stockLoading}
+                onClick={() => void options.loadStock(options.page + 1)}
+              >
+                Load more stock
+              </button>
+            )}
+          </>
+        ) : node.kind === "recipient" ? (
+          <>
+            <select
+              aria-label="Recipient facility"
+              value={
+                options.recipients.some((item) => item.id === node.value)
+                  ? String(node.value)
+                  : ""
+              }
+              disabled={
+                !recipientConnected ||
+                !selectedStock ||
+                options.recipientLoading ||
+                !!options.recipientError
+              }
+              onChange={(event) =>
+                updateNode(node.id, {
+                  value: event.target.value || null,
+                })
+              }
+            >
+              <option value="">
+                {options.recipientLoading
+                  ? "Finding recipients…"
+                  : "Select a recipient"}
+              </option>
+              {options.recipients.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.city ? ` · ${item.city}` : ""}
+                  {item.distanceKm !== null ? ` · ${item.distanceKm} km` : ""}
+                </option>
+              ))}
+            </select>
+            {!recipientConnected ? (
+              <small>
+                Connect the Medicine batch output to this node's Batch input.
+              </small>
+            ) : !selectedStock ? (
+              <small>Select a medicine batch first.</small>
+            ) : (
+              <>
+                {options.recipientError && (
+                  <p role="alert">{options.recipientError}</p>
+                )}
+                {!options.recipientLoading &&
+                  !options.recipientError &&
+                  !options.recipients.length && (
+                    <small>{EMPTY_RECIPIENT_MESSAGE}</small>
+                  )}
+                <button
+                  type="button"
+                  disabled={options.recipientLoading}
+                  onClick={options.retryRecipients}
+                >
+                  Retry suggestions
+                </button>
+              </>
+            )}
+          </>
+        ) : node.kind === "request" ? (
+          <>
+            <strong>
+              {canSubmit ? "Ready to review" : "Complete the connections"}
+            </strong>
+            <small>
+              {selectedStock
+                ? `${selectedStock.name} · batch ${selectedStock.batch}`
+                : "No batch selected"}
+            </small>
+            <button
+              type="button"
+              className={styles.send}
+              disabled={!canSubmit || saving}
+              onClick={openReview}
+            >
+              Review transfer request
+            </button>
+            <small>
+              Opens the final confirmation preview. Nothing is sent until you
+              confirm.
+            </small>
+          </>
+        ) : node.kind === "boolean" ? (
+          <label>
+            <input
+              type="checkbox"
+              aria-label={`${node.label} value`}
+              checked={node.value === true}
+              onChange={(event) =>
+                updateNode(node.id, {
+                  value: event.target.checked,
+                })
+              }
+            />
+            {valueLabel(node.value)}
+          </label>
+        ) : node.kind === "quantity" ? (
+          <>
+            <output>
+              {isAllocation(value)
+                ? `${value.quantity} ${selectedStock?.unit ?? "units"} → ${options.recipients.find((item) => item.id === value.recipientFacilityId)?.name ?? "Recipient"}`
+                : "Unknown"}
+            </output>
+            <small>
+              Connect Recipient facility and a Number or math output. Whole
+              units only
+              {selectedStock
+                ? `; available ${selectedStock.quantity} ${selectedStock.unit ?? "(unit unrecorded)"}`
+                : ""}
+              .
+            </small>
+          </>
+        ) : node.kind === "number" || node.kind === "text" ? (
+          <input
+            aria-label={`${node.label} value`}
+            type={node.kind === "text" ? "text" : "number"}
+            step={node.kind === "number" ? "any" : undefined}
+            value={node.value == null ? "" : String(node.value)}
+            onChange={(event) =>
+              updateNode(node.id, {
+                value:
+                  node.kind === "text"
+                    ? event.target.value
+                    : event.target.value === ""
+                      ? null
+                      : Number(event.target.value),
+              })
+            }
+          />
+        ) : (
+          <output
+            data-value={
+              value === true ? "true" : value === false ? "false" : "unknown"
+            }
+          >
+            {valueLabel(value)}
+          </output>
+        )}
+      </div>
+    );
+  };
   return (
     <section
       className={styles.editor}
@@ -401,6 +689,13 @@ export default function TransferGraph({
             </select>
             <button type="button" onClick={() => addNode()}>
               + Add node
+            </button>
+            <button
+              type="button"
+              onClick={nodeTools.openPalette}
+              aria-haspopup="dialog"
+            >
+              Browse nodes
             </button>
             <button
               type="button"
@@ -473,7 +768,8 @@ export default function TransferGraph({
           <div className={styles.canvasColumn}>
             <div className={styles.canvasTools}>
               <span>
-                Drag ports to connect · Drag a wire to reroute · Esc cancels
+                Right-click to add nodes · Drag a wire into open space for
+                suggestions
               </span>
               <div className={styles.tools}>
                 {selectedWire && graph.edges.includes(selectedWire) && (
@@ -520,12 +816,14 @@ export default function TransferGraph({
                 </button>
               </div>
             </div>
-            <div
+            <section
               className={styles.canvas}
               ref={canvas}
+              aria-label="Graph canvas"
               onPointerMove={wires.track}
               onPointerUp={wires.finish}
               onPointerCancel={wires.cancel}
+              onContextMenu={nodeTools.openContext}
             >
               {!graph.nodes.length && (
                 <div className={styles.empty}>
@@ -658,18 +956,21 @@ export default function TransferGraph({
                         );
                       })()}
                   </svg>
+                  {draft && hint && (
+                    <GraphNodeHint
+                      point={draft.point}
+                      anchor={draft.anchor}
+                      choice={hint}
+                      width={worldWidth}
+                      height={worldHeight}
+                    />
+                  )}
                   {graph.nodes.map((node) => {
                     const definition = NODE_DEFINITIONS[node.kind];
-                    const value = values.get(node.id);
-                    const recipientConnected = graph.edges.some(
-                      (edge) =>
-                        edge.from === batchNode?.id &&
-                        edge.to === node.id &&
-                        edge.input === 0,
-                    );
                     return (
                       <article
                         key={node.id}
+                        data-graph-node={node.id}
                         className={`${styles.node} ${selectedNode === node.id ? styles.selected : ""}`}
                         style={{ left: node.x, top: node.y, width: WIDTH }}
                       >
@@ -824,256 +1125,13 @@ export default function TransferGraph({
                             </button>
                           )}
                         </div>
-                        <div className={styles.nodeValue}>
-                          {!["request", "recipient", "quantity"].includes(
-                            node.kind,
-                          ) &&
-                            definition.inputs.map((type, input) => {
-                              const edge = graph.edges.find(
-                                (link) =>
-                                  link.to === node.id && link.input === input,
-                              );
-                              return (
-                                <div
-                                  key={inputLabel(node.kind, input)}
-                                  className={styles.inputReadout}
-                                >
-                                  <span>
-                                    {inputLabel(node.kind, input)} ? {type}
-                                  </span>
-                                  <output>
-                                    {edge
-                                      ? valueLabel(values.get(edge.from))
-                                      : "Not connected"}
-                                  </output>
-                                </div>
-                              );
-                            })}
-                          {node.kind === "batch" ? (
-                            <>
-                              <select
-                                aria-label="Medicine and batch"
-                                value={stockId}
-                                disabled={options.stockLoading}
-                                onChange={(event) =>
-                                  updateNode(node.id, {
-                                    value: event.target.value || null,
-                                  })
-                                }
-                              >
-                                <option value="">
-                                  {options.stockLoading
-                                    ? "Loading stock…"
-                                    : "Select a medicine batch"}
-                                </option>
-                                {options.stock.map((item) => (
-                                  <option key={item.id} value={item.id}>
-                                    {item.name} · {item.batch} · {item.quantity}{" "}
-                                    {item.unit ?? "units (unrecorded)"} ·
-                                    expires {item.expiry.slice(0, 10)}
-                                  </option>
-                                ))}
-                              </select>
-                              {selectedStock && (
-                                <small>
-                                  Available: {selectedStock.quantity}{" "}
-                                  {selectedStock.unit ??
-                                    "units (unit unrecorded)"}
-                                  <br />
-                                  Batch: {selectedStock.batch}
-                                  <br />
-                                  Expires: {selectedStock.expiry.slice(0, 10)}
-                                </small>
-                              )}
-                              {options.stockError && (
-                                <p role="alert">{options.stockError}</p>
-                              )}
-                              {!options.stockLoading &&
-                                !options.stockError &&
-                                !options.stock.length && (
-                                  <small>
-                                    No available, unexpired stock on this page.
-                                    Review inventory or load more stock.
-                                  </small>
-                                )}
-                              <button
-                                type="button"
-                                disabled={options.stockLoading}
-                                onClick={() => void options.loadStock(1)}
-                              >
-                                Refresh stock
-                              </button>
-                              {options.hasMore && (
-                                <button
-                                  type="button"
-                                  disabled={options.stockLoading}
-                                  onClick={() =>
-                                    void options.loadStock(options.page + 1)
-                                  }
-                                >
-                                  Load more stock
-                                </button>
-                              )}
-                            </>
-                          ) : node.kind === "recipient" ? (
-                            <>
-                              <select
-                                aria-label="Recipient facility"
-                                value={
-                                  options.recipients.some(
-                                    (item) => item.id === node.value,
-                                  )
-                                    ? String(node.value)
-                                    : ""
-                                }
-                                disabled={
-                                  !recipientConnected ||
-                                  !selectedStock ||
-                                  options.recipientLoading ||
-                                  !!options.recipientError
-                                }
-                                onChange={(event) =>
-                                  updateNode(node.id, {
-                                    value: event.target.value || null,
-                                  })
-                                }
-                              >
-                                <option value="">
-                                  {options.recipientLoading
-                                    ? "Finding recipients…"
-                                    : "Select a recipient"}
-                                </option>
-                                {options.recipients.map((item) => (
-                                  <option key={item.id} value={item.id}>
-                                    {item.name}
-                                    {item.city ? ` · ${item.city}` : ""}
-                                    {item.distanceKm !== null
-                                      ? ` · ${item.distanceKm} km`
-                                      : ""}
-                                  </option>
-                                ))}
-                              </select>
-                              {!recipientConnected ? (
-                                <small>
-                                  Connect the Medicine batch output to this
-                                  node's Batch input.
-                                </small>
-                              ) : !selectedStock ? (
-                                <small>Select a medicine batch first.</small>
-                              ) : (
-                                <>
-                                  {options.recipientError && (
-                                    <p role="alert">{options.recipientError}</p>
-                                  )}
-                                  {!options.recipientLoading &&
-                                    !options.recipientError &&
-                                    !options.recipients.length && (
-                                      <small>{EMPTY_RECIPIENT_MESSAGE}</small>
-                                    )}
-                                  <button
-                                    type="button"
-                                    disabled={options.recipientLoading}
-                                    onClick={options.retryRecipients}
-                                  >
-                                    Retry suggestions
-                                  </button>
-                                </>
-                              )}
-                            </>
-                          ) : node.kind === "request" ? (
-                            <>
-                              <strong>
-                                {canSubmit
-                                  ? "Ready to review"
-                                  : "Complete the connections"}
-                              </strong>
-                              <small>
-                                {selectedStock
-                                  ? `${selectedStock.name} · batch ${selectedStock.batch}`
-                                  : "No batch selected"}
-                              </small>
-                              <button
-                                type="button"
-                                className={styles.send}
-                                disabled={!canSubmit || saving}
-                                onClick={openReview}
-                              >
-                                Review transfer request
-                              </button>
-                              <small>
-                                Opens the final confirmation preview. Nothing is
-                                sent until you confirm.
-                              </small>
-                            </>
-                          ) : node.kind === "boolean" ? (
-                            <label>
-                              <input
-                                type="checkbox"
-                                aria-label={`${node.label} value`}
-                                checked={node.value === true}
-                                onChange={(event) =>
-                                  updateNode(node.id, {
-                                    value: event.target.checked,
-                                  })
-                                }
-                              />
-                              {valueLabel(node.value)}
-                            </label>
-                          ) : node.kind === "quantity" ? (
-                            <>
-                              <output>
-                                {isAllocation(value)
-                                  ? `${value.quantity} ${selectedStock?.unit ?? "units"} → ${options.recipients.find((item) => item.id === value.recipientFacilityId)?.name ?? "Recipient"}`
-                                  : "Unknown"}
-                              </output>
-                              <small>
-                                Connect Recipient facility and a Number or math
-                                output. Whole units only
-                                {selectedStock
-                                  ? `; available ${selectedStock.quantity} ${selectedStock.unit ?? "(unit unrecorded)"}`
-                                  : ""}
-                                .
-                              </small>
-                            </>
-                          ) : node.kind === "number" || node.kind === "text" ? (
-                            <input
-                              aria-label={`${node.label} value`}
-                              type={node.kind === "text" ? "text" : "number"}
-                              step={node.kind === "number" ? "any" : undefined}
-                              value={
-                                node.value == null ? "" : String(node.value)
-                              }
-                              onChange={(event) =>
-                                updateNode(node.id, {
-                                  value:
-                                    node.kind === "text"
-                                      ? event.target.value
-                                      : event.target.value === ""
-                                        ? null
-                                        : Number(event.target.value),
-                                })
-                              }
-                            />
-                          ) : (
-                            <output
-                              data-value={
-                                value === true
-                                  ? "true"
-                                  : value === false
-                                    ? "false"
-                                    : "unknown"
-                              }
-                            >
-                              {valueLabel(value)}
-                            </output>
-                          )}
-                        </div>
+                        {renderNodeValue(node)}
                       </article>
                     );
                   })}
                 </div>
               </div>
-            </div>
+            </section>
             <div className={styles.statusBar}>
               {Object.entries(colors).map(([type, color]) => (
                 <span key={type} style={{ color }}>
@@ -1085,13 +1143,28 @@ export default function TransferGraph({
               </span>
             </div>
           </div>
-          <aside className={styles.inspector} aria-label="Node details">
-            <h3>Node details</h3>
+          <aside className={styles.inspector} aria-label="Node properties">
+            <GraphWorkflowMap
+              nodes={graph.nodes}
+              selected={selectedNode}
+              onSelect={(id) => {
+                const node = graph.nodes.find((item) => item.id === id);
+                if (!node) return;
+                setSelectedNode(id);
+                setSelectedWire(null);
+                canvas.current?.scrollTo({
+                  left: node.x * zoom - 40,
+                  top: node.y * zoom - 40,
+                });
+              }}
+            />
+            <h3>Node properties</h3>
             {inspected ? (
               <>
                 <label>
                   Node name
                   <input
+                    ref={propertyName}
                     value={inspected.label}
                     maxLength={60}
                     onChange={(event) =>
@@ -1099,6 +1172,20 @@ export default function TransferGraph({
                     }
                   />
                 </label>
+                {(
+                  [
+                    "batch",
+                    "recipient",
+                    "number",
+                    "text",
+                    "boolean",
+                  ] as NodeKind[]
+                ).includes(inspected.kind) && (
+                  <div className={styles.propertyValue}>
+                    <h4>Value</h4>
+                    {renderNodeValue(inspected)}
+                  </div>
+                )}
                 <p>{NODE_DEFINITIONS[inspected.kind].label}</p>
                 {NODE_HELP[inspected.kind] && (
                   <p>{NODE_HELP[inspected.kind]}</p>
@@ -1237,6 +1324,21 @@ export default function TransferGraph({
           </div>
         )}
       </fieldset>
+      {nodeTools.menu && (
+        <GraphNodeMenu
+          menu={nodeTools.menu}
+          choices={nodeTools.choices(nodeTools.menu.anchor)}
+          onClose={nodeTools.close}
+          onAdd={(choice, position, anchor) =>
+            addNode(choice.kind, position, anchor, choice.input)
+          }
+          onEdit={(id) => {
+            setSelectedNode(id);
+            setSelectedWire(null);
+            window.requestAnimationFrame(() => propertyName.current?.focus());
+          }}
+        />
+      )}
       {review && (
         <TransferGraphReview
           review={review}
