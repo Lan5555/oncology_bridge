@@ -1,7 +1,19 @@
 export const isPrescriptionUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-export type CheckoutPrescription = { id: string; label: string };
+export type CheckoutPrescription = {
+  id: string;
+  label: string;
+  record: Record<string, unknown>;
+  remainingQuantity: number | null;
+  usage?: PrescriptionUsage;
+};
+type PrescriptionUsage = {
+  used_quantity: number;
+  payment_review_quantity: number;
+  other_account_quantity: number;
+  buyer_invoice_reference: string | null;
+};
 type PrescriptionRecord = {
   id?: string;
   display_id?: string;
@@ -9,7 +21,10 @@ type PrescriptionRecord = {
   drug?: string;
   drug_id?: string;
   medicine_id?: string;
-  medicine?: { id?: string; generic_name?: string };
+  medicine?: { id?: string; generic_name?: string; strength?: string };
+  patient_ref?: string;
+  remaining_quantity?: number;
+  prescription_usage?: PrescriptionUsage;
   auth_status?: string;
   authorization_status?: string;
   status?: string;
@@ -45,19 +60,24 @@ export function checkoutPrescriptions(
     )
       return [];
     const drugId = row.drug_id ?? row.medicine_id ?? row.medicine?.id;
-    if (medicineId && drugId && String(drugId) !== medicineId) return [];
+    if (medicineId && drugId !== medicineId) return [];
     const name =
       row.medicine?.generic_name ??
       (typeof row.drug === "string" ? row.drug : undefined);
     return [
       {
         id: row.id,
-        label: [
-          row.display_id ?? row.code ?? `Prescription ${row.id.slice(0, 8)}`,
-          name,
-        ]
+        label: [name ?? "Prescription", row.medicine?.strength, row.patient_ref]
           .filter(Boolean)
           .join(" · "),
+        record: row,
+        usage: row.prescription_usage,
+        remainingQuantity:
+          typeof row.remaining_quantity === "number" &&
+          Number.isSafeInteger(row.remaining_quantity) &&
+          row.remaining_quantity >= 0
+            ? row.remaining_quantity
+            : null,
       },
     ];
   });

@@ -96,6 +96,8 @@ function mount({ buyer = true, responses, saved = null } = {}) {
         if (name.endsWith("/BrandLogo")) return { default: "logo" };
         if (name.endsWith("/InvoicePayment"))
           return { default: "legacy-payment" };
+        if (name.endsWith("/PatientLinkActions"))
+          return { default: "patient-link-actions" };
         if (name.endsWith("/invoice-service/invoice-service"))
           return { INVOICE_SERVICE: invoiceService };
         if (name === "@/app/lib/marketplace-payment")

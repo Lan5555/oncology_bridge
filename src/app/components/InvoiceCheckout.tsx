@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import BrandLogo from "@/app/components/BrandLogo";
 import InvoicePayment from "@/app/components/InvoicePayment";
+import PatientLinkActions from "@/app/components/PatientLinkActions";
 import {
   CHECKOUT_ATTEMPT_STORAGE,
   hostedPaymentUrl,
@@ -322,6 +323,9 @@ export default function InvoiceCheckout({ reference }: { reference: string }) {
                 paymentMethods={invoice.paymentMethods}
                 paystackUrl={invoice.paystackUrl}
               />
+            )}
+            {invoice.canShareWithPatient && !error && (
+              <PatientLinkActions reference={reference} />
             )}
           </>
         )}

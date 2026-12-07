@@ -20,12 +20,11 @@ export default function Nav() {
         aria-label="Main navigation"
         className="mx-auto flex h-20 max-w-[1240px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4 lg:px-8"
       >
-        <Link
-          href="/"
-          aria-label="Oncosourz home"
-          className="shrink-0 rounded-lg bg-white px-1"
-        >
-          <BrandLogo className="h-12 w-[76px] sm:w-[145px]" />
+        <Link href="/" aria-label="Oncosourz home" className="shrink-0">
+          <BrandLogo
+            compact
+            className="block h-auto w-[108px] sm:w-[145px] dk:brightness-0 dk:invert"
+          />
         </Link>
         <div className="hidden items-center gap-6 xl:flex">
           {LINKS.map((l) => (

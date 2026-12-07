@@ -18,6 +18,7 @@ export interface InvoiceData {
   authorizationUrl?: string | null;
   expiresAt?: string | null;
   fulfillmentState?: string;
+  canShareWithPatient?: boolean;
   items: Array<{
     description: string;
     quantity: number;

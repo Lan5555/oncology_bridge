@@ -10,9 +10,10 @@ const { checkoutPrescriptions, isPrescriptionUuid } = scope.exports;
 const id = "d9428888-122b-41e1-b85c-61cd3cbb3210";
 test("uses record UUIDs instead of display references", () => {
   assert.equal(isPrescriptionUuid("#0492"), false);
-  const [option] = checkoutPrescriptions([{ id, display_id: "#0492", auth_status: "APPROVED" }]);
+  const [option] = checkoutPrescriptions([{ id, display_id: "#0492", auth_status: "APPROVED", patient_ref: "CARE-042", medicine: { generic_name: "Example medicine", strength: "10 mg" }, qty: 3 }]);
   assert.equal(option.id, id);
-  assert.equal(option.label, "#0492");
+  assert.equal(option.label, "Example medicine · 10 mg · CARE-042");
+  assert.equal(option.record.qty, 3);
   assert.equal(checkoutPrescriptions([{ id: "#0492", status: "APPROVED" }]).length, 0);
 });
 test("only offers approved authorization and excludes completed orders", () => {
@@ -27,5 +28,13 @@ test("only offers approved authorization and excludes completed orders", () => {
 test("uses authorization status and matches explicit medicine IDs", () => {
   assert.equal(checkoutPrescriptions([{ id, auth_status: "Pending", status: "APPROVED" }]).length, 0);
   assert.equal(checkoutPrescriptions([{ id, auth_status: "APPROVED", drug_id: "other" }], "medicine").length, 0);
+  assert.equal(checkoutPrescriptions([{ id, auth_status: "APPROVED" }], "medicine").length, 0);
   assert.equal(checkoutPrescriptions([{ id, auth_status: "APPROVED", drug_id: "medicine" }], "medicine").length, 1);
+});
+
+test("keeps the backend balance and does not treat prescribed quantity as remaining units", () => {
+  const row = { id, auth_status: "Approved", qty: 5 };
+  assert.equal(checkoutPrescriptions([{ ...row, remaining_quantity: 0 }])[0].remainingQuantity, 0);
+  assert.equal(checkoutPrescriptions([{ ...row, remaining_quantity: 2 }])[0].remainingQuantity, 2);
+  assert.equal(checkoutPrescriptions([row])[0].remainingQuantity, null);
 });

@@ -99,6 +99,7 @@ export function checkoutErrorMessage(
     if (
       (code === "PRESCRIPTION_REQUIRED" ||
         code === "PRESCRIPTION_NOT_APPROVED" ||
+        code === "PRESCRIPTION_QUANTITY_UNAVAILABLE" ||
         code === "INVALID_QUANTITY" ||
         code === "INVALID_PAYMENT_PROVIDER") &&
       detail?.trim()

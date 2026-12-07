@@ -469,6 +469,22 @@
 .detail dd + dd {
   margin-top: 6px;
 }
+.detail .descriptionPreview {
+  display: block;
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.descriptionPreview span {
+  font-weight: 600;
+  color: var(--g500);
+}
+.descriptionPreview p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .detail .medicineName {
   font-size: 12px;
   font-weight: 550;

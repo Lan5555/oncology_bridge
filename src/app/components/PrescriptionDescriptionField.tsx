@@ -15,11 +15,12 @@ export default function PrescriptionDescriptionField({
   return (
     <div className="mb-4">
       <label htmlFor={id} className="block text-xs font-semibold text-g600">
-        Description (optional)
+        Prescription description
       </label>
       <textarea
         id={id}
         rows={4}
+        required
         maxLength={2000}
         value={value}
         disabled={disabled}

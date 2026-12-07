@@ -7,10 +7,13 @@ class PrescriptionService extends CoreService {
       facilityOnly: true,
     });
   }
-  async checkoutOptions(page = 1) {
-    return await this.get(
-      `${Routes.PRESCRIPTIONS("active")}&page=${page}&limit=25`,
-    );
+  async checkoutOptions(page: number, medicineId: string) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: "25",
+      medicineId,
+    });
+    return await this.get(`${Routes.PRESCRIPTIONS("active")}&${params}`);
   }
   async list(tab: string) {
     return await this.get(Routes.PRESCRIPTIONS(tab));

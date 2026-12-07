@@ -135,6 +135,7 @@ export default function PrescriptionsPage({
             row.insurer,
             row.code,
             row.createdBy,
+            row.description ?? "",
           ].some((value) => value.toLocaleLowerCase().includes(search))),
     )
     .sort((a, b) => {
@@ -273,7 +274,7 @@ export default function PrescriptionsPage({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search patient reference, medicine or pharmacy"
+              placeholder="Search patient reference, medicine or description"
             />
           </label>
           <label className={styles.filter}>
@@ -393,6 +394,10 @@ export default function PrescriptionsPage({
                     <dd className={styles.muted}>
                       <Building2 size={12} />
                       {row.pharmacy}
+                    </dd>
+                    <dd className={styles.descriptionPreview}>
+                      <span>Description</span>
+                      <p>{row.description ?? "No description recorded"}</p>
                     </dd>
                   </dl>
                   <dl className={styles.detail}>

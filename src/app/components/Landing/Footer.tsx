@@ -5,14 +5,13 @@ export default function Footer() {
     <footer className="border-t border-[var(--landing-border)] bg-[var(--landing-bg)] px-6 py-12 text-[var(--landing-text)]">
       <div className="mx-auto grid max-w-[1100px] gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
         <div>
-          <Link
-            href="/"
-            aria-label="Oncosourz home"
-            className="inline-block rounded-lg bg-white p-2"
-          >
-            <BrandLogo className="h-14 w-36" />
+          <Link href="/" aria-label="Oncosourz home" className="inline-block">
+            <BrandLogo
+              compact
+              className="block h-auto w-36 dk:brightness-0 dk:invert"
+            />
           </Link>
-          <p className="mt-4 text-sm font-semibold">Oncosourz Ltd.</p>
+          <p className="mt-4 text-sm font-semibold">Oncosourz</p>
           <p className="mt-2 max-w-xs text-sm leading-6 text-[var(--landing-muted)]">
             Connecting oncology care, medicine supply and research across West
             Africa.

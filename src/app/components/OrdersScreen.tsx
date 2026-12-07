@@ -701,6 +701,14 @@ export default function OrdersScreen({
                         <dd>{date(detail.paidAt)}</dd>
                       </div>
                     </dl>
+                    {!admin && detail.reference && (
+                      <a
+                        className="mt-4 inline-block text-sm font-semibold text-p underline"
+                        href={`/pay/${encodeURIComponent(detail.reference)}`}
+                      >
+                        View invoice and patient sharing options
+                      </a>
+                    )}
                   </section>
                   <section>
                     <h3 className="flex items-center gap-2">

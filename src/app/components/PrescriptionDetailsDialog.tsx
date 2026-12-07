@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
+  downloadPrescription,
   type PrescriptionDisplayRow,
   prescriptionLocalTime,
 } from "../lib/prescription-display";
@@ -52,7 +53,8 @@ export default function PrescriptionDetailsDialog({
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!eligible || savingLock.current || draft.length > 2000) return;
+    if (!eligible || savingLock.current || !draft.trim() || draft.length > 2000)
+      return;
     savingLock.current = true;
     setSaving(true);
     setError("");
@@ -146,6 +148,10 @@ export default function PrescriptionDetailsDialog({
           <dl className={styles.fields}>
             {[
               ["Medicine", record.drug],
+              [
+                "Prescribed quantity",
+                String(record.quantity ?? "Not provided"),
+              ],
               ["Diagnosis / ICD-10", record.code],
               ["Selected pharmacy", record.pharmacy],
               ["Insurer / payment", record.insurer],
@@ -206,7 +212,7 @@ export default function PrescriptionDetailsDialog({
                 <button
                   type="submit"
                   className={`${styles.button} ${styles.primary}`}
-                  disabled={saving || draft.length > 2000}
+                  disabled={saving || !draft.trim() || draft.length > 2000}
                 >
                   {saving ? (
                     <Loader2 size={14} className={styles.spin} />
@@ -251,7 +257,14 @@ export default function PrescriptionDetailsDialog({
         </aside>
       </div>
       <footer className={styles.footer}>
-        <span>Times shown in your local timezone</span>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={saving || editing}
+          onClick={() => downloadPrescription(record)}
+        >
+          Download prescription (HTML)
+        </button>
         <button
           type="button"
           className={styles.button}

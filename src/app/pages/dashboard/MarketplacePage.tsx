@@ -118,6 +118,10 @@ export default function MarketplacePage({
   const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState("");
   const [prescription, setPrescription] = useState("");
+  const [prescriptionRemaining, setPrescriptionRemaining] = useState<
+    number | null
+  >(null);
+  const [prescriptionRefresh, setPrescriptionRefresh] = useState(0);
   const [checkoutError, setCheckoutError] = useState("");
   const [paying, setPaying] = useState(false);
   const [paymentProvider, setPaymentProvider] = useState<PaymentProvider>(
@@ -201,6 +205,7 @@ export default function MarketplacePage({
     setImageIndex(0);
     setQuantity("");
     setPrescription("");
+    setPrescriptionRemaining(null);
     setCheckoutError("");
     setPaymentProvider(DEFAULT_PAYMENT_PROVIDER);
     setLoginRequired(false);
@@ -248,6 +253,12 @@ export default function MarketplacePage({
     }
     if (selected.prescriptionRequired && !isPrescriptionUuid(prescription)) {
       setCheckoutError("Select an approved prescription before continuing.");
+      return;
+    }
+    if (prescriptionRemaining !== null && count > prescriptionRemaining) {
+      setCheckoutError(
+        `This prescription has ${prescriptionRemaining} units remaining. Reduce the order quantity or select another prescription.`,
+      );
       return;
     }
     await initializeCheckout({
@@ -302,9 +313,15 @@ export default function MarketplacePage({
         setLoginRequired(response.status === 401);
         if (response.code === "STOCK_UNAVAILABLE")
           setRefresh((value) => value + 1);
+        const prescriptionRejected =
+          response.status === 422 &&
+          [
+            "PRESCRIPTION_QUANTITY_UNAVAILABLE",
+            "PRESCRIPTION_NOT_APPROVED",
+          ].includes(response.code ?? "");
         // These responses reject initialization; uncertain/conflicting attempts remain frozen.
         if (
-          !attempt &&
+          (!attempt || prescriptionRejected) &&
           !["PAYMENT_MISMATCH", "IDEMPOTENCY_CONFLICT"].includes(
             response.code ?? "",
           ) &&
@@ -313,6 +330,12 @@ export default function MarketplacePage({
         ) {
           sessionStorage.removeItem(CHECKOUT_ATTEMPT_STORAGE);
           setAttempt(null);
+        }
+        if (prescriptionRejected) {
+          setPrescription("");
+          setPrescriptionRemaining(null);
+          setPrescriptionRefresh((value) => value + 1);
+          checkoutKey.current = crypto.randomUUID();
         }
         if (
           response.code === "PAYMENT_MISMATCH" ||
@@ -344,6 +367,12 @@ export default function MarketplacePage({
       };
       sessionStorage.setItem(CHECKOUT_ATTEMPT_STORAGE, JSON.stringify(saved));
       setAttempt(saved);
+      if (current.body.prescriptionId) {
+        window.location.assign(
+          `/pay/${encodeURIComponent(saved.invoiceReference)}`,
+        );
+        return;
+      }
       const url = hostedPaymentUrl(
         data.authorizationUrl,
         current.body.paymentProvider,
@@ -879,7 +908,15 @@ export default function MarketplacePage({
                       type="number"
                       min="1"
                       step="1"
-                      max={selected.availableQuantity}
+                      max={
+                        attempt
+                          ? selected.availableQuantity
+                          : Math.min(
+                              selected.availableQuantity,
+                              prescriptionRemaining ??
+                                selected.availableQuantity,
+                            )
+                      }
                       required
                       disabled={paying || !!attempt || blockedCheckout}
                       value={quantity}
@@ -891,7 +928,7 @@ export default function MarketplacePage({
                   </label>
                   {selected.prescriptionRequired && (
                     <CheckoutPrescriptionSelect
-                      key={selected.id}
+                      key={`${selected.id}-${prescriptionRefresh}`}
                       value={prescription}
                       disabled={paying || !!attempt || blockedCheckout}
                       medicineId={
@@ -900,8 +937,9 @@ export default function MarketplacePage({
                         selected.drug_id ??
                         selected.medicine?.id
                       }
-                      onChange={(value) => {
+                      onChange={(value, remainingQuantity) => {
                         setPrescription(value);
+                        setPrescriptionRemaining(remainingQuantity);
                         setCheckoutError("");
                         checkoutKey.current = crypto.randomUUID();
                       }}
@@ -1006,7 +1044,9 @@ export default function MarketplacePage({
                         ? attempt.invoiceReference
                           ? "View saved invoice"
                           : "Retry saved checkout"
-                        : `Continue to ${providerLabel(paymentProvider)}`}
+                        : selected.prescriptionRequired
+                          ? "Review invoice and sharing options"
+                          : `Continue to ${providerLabel(paymentProvider)}`}
                   </button>
                 </form>
               </div>

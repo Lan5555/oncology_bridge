@@ -9,6 +9,15 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, "../s
 const { prescriptionDisplayRow } = scope.exports;
 const { prescriptionLocalTime } = scope.exports;
 
+test("download includes the saved quantity and escapes clinical text as plain content", () => {
+  const row = prescriptionDisplayRow({ qty: 3, description: "Dr. Example <script>alert(1)</script> & notes", medicine: { generic_name: "Example medicine", strength: "10 mg" } });
+  const html = scope.exports.prescriptionDocumentHtml(row);
+  assert.match(html, /Prescribed quantity<\/dt><dd>3/);
+  assert.match(html, /Example medicine · 10 mg/);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; notes/);
+  assert.doesNotMatch(html, /<script>/);
+});
+
 test("saved descriptions preserve multiple lines and null stays missing", () => {
   assert.equal(prescriptionDisplayRow({ description: "First line\nSecond line" }).description, "First line\nSecond line");
   assert.equal(prescriptionDisplayRow({ description: null }).description, null);

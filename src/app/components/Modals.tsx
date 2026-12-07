@@ -173,7 +173,11 @@ export default function Modals({ openModalId, onCloseModal, onNav }: Props) {
         setMessage("Only a signed-in doctor can create a prescription.");
         return;
       }
-      if ((values.description ?? "").length > 2000) {
+      if (!values.description?.trim()) {
+        setMessage("Enter a prescription description.");
+        return;
+      }
+      if (values.description.length > 2000) {
         setMessage("Keep the description to 2,000 characters or fewer.");
         return;
       }
@@ -484,7 +488,7 @@ export default function Modals({ openModalId, onCloseModal, onNav }: Props) {
                 <p className="mb-5 text-sm leading-6 text-g500">
                   Enter the patient code and clinical details from the care
                   record, then choose the medicine and dispensing pharmacy. All
-                  fields are required except cancer stage and description.
+                  fields are required except cancer stage.
                 </p>
                 <h3 className="mb-3 text-sm font-semibold text-g800">
                   Patient &amp; diagnosis

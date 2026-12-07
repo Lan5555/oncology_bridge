@@ -5,7 +5,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-function mount({ storage = new Map(), listings = true, checkout } = {}) {
+function mount({ storage = new Map(), listings = true, checkout, prescriptionRequired = false } = {}) {
   const state = [];
   const initializedEffects = new Set();
   const effects = [];
@@ -49,7 +49,7 @@ function mount({ storage = new Map(), listings = true, checkout } = {}) {
     unitPriceNaira: 20,
     availableQuantity: 2,
     expiresOn: "2099-01-01",
-    prescriptionRequired: false,
+    prescriptionRequired,
     images: [],
     seller: { name: "Pharmacy", city: "Lagos" },
   };
@@ -249,4 +249,49 @@ test("a rejected price change clears the uncreated checkout and never redirects 
   assert.equal(page.calls[0][5], 2000);
   assert.equal(page.redirects.length, 0);
   assert.equal(page.storage.has("marketplaceCheckoutAttempt"), false);
+});
+
+test("prescription checkout opens the invoice so staff can send the patient link before paying", async () => {
+  const prescriptionId = "d9428888-122b-41e1-b85c-61cd3cbb3210";
+  const page = mount({
+    prescriptionRequired: true,
+    checkout: async () => ({ success: true, data: { paymentProvider: "FLUTTERWAVE", invoiceReference: "OB-prescription", orderId: "order" } }),
+  });
+  await page.settle();
+  page.find((node) => node.props?.["aria-label"] === "View Medicine").props.onClick();
+  await page.settle();
+  page.find((node) => node.type === "input" && node.props.type === "number").props.onChange({ target: { value: "1" } });
+  page.find((node) => node.type === "@/app/components/CheckoutPrescriptionSelect").props.onChange(prescriptionId);
+  await page.settle();
+  await page.find((node) => node.type === "form" && node.props.className === "mt-5 space-y-4").props.onSubmit({ preventDefault() {} });
+  assert.equal(page.calls[0][2], prescriptionId);
+  assert.equal(page.redirects[0].url, "/pay/OB-prescription");
+});
+
+test("prescription checkout stops over-quantity requests and recovers from a changed balance", async () => {
+  const rx = "d9428888-122b-41e1-b85c-61cd3cbb3210";
+  const page = mount({
+    prescriptionRequired: true,
+    checkout: async () => ({ success: false, status: 422, code: "PRESCRIPTION_QUANTITY_UNAVAILABLE", message: "Check Orders for an existing purchase." }),
+  });
+  await page.settle();
+  page.find((node) => node.props?.["aria-label"] === "View Medicine").props.onClick();
+  await page.settle();
+  const picker = () => page.find((node) => node.type === "@/app/components/CheckoutPrescriptionSelect");
+  const input = () => page.find((node) => node.type === "input" && node.props.type === "number");
+  const submit = () => page.find((node) => node.type === "form" && node.props.className === "mt-5 space-y-4").props.onSubmit({ preventDefault() {} });
+  picker().props.onChange(rx, 1);
+  input().props.onChange({ target: { value: "2" } });
+  await page.settle();
+  assert.equal(input().props.max, 1);
+  await submit();
+  assert.equal(page.calls.length, 0);
+  input().props.onChange({ target: { value: "1" } });
+  await page.settle();
+  await submit();
+  await page.settle();
+  assert.equal(page.calls.length, 1);
+  assert.equal(picker().props.value, "");
+  assert.equal(page.storage.has("marketplaceCheckoutAttempt"), false);
+  assert.equal(page.redirects.length, 0);
 });
